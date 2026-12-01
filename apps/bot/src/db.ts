@@ -10,7 +10,7 @@ export class Database {
  console.info('Database response',{table,status:res.status});
  if(!res.ok)throw new Error('Database unavailable');return await res.json() as T[];
  }
- async rpc<T>(name:'m4_reserve'|'m4_finish',body:Record<string,unknown>):Promise<T>{
+ async rpc<T>(name:'m5_reserve'|'m5_finish'|'m5_memory'|'m5_cleanup',body:Record<string,unknown>):Promise<T>{
  const res=await fetch(new URL('/rest/v1/rpc/'+name,this.url),{method:'POST',headers:{apikey:this.secret,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
  if(!res.ok)throw new Error('Quota database unavailable');
  return await res.json() as T;

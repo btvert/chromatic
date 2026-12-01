@@ -32,3 +32,5 @@ export async function credential(scope:'user'|'guild',id:string,value:string|nul
 
 export type Role={id:string;name:string;managed:boolean};
 export async function roles(id:string,verifiedGuilds?:Guild[]){if(verifiedGuilds){if(!/^\d{1,20}$/.test(id)||!verifiedGuilds.some(g=>g.id===id&&manageable(g)))throw new Error('Forbidden');}else await authorize(id);return discord<Role[]>('/guilds/'+id+'/roles',true);}
+
+export async function rpc<T>(name:'m5_memory'|'m5_clear_guild'|'m5_settings'|'m5_usage',body:Record<string,unknown>):Promise<T>{const r=await fetch(new URL('/rest/v1/rpc/'+name,env('SUPABASE_URL')),{method:'POST',headers:{apikey:env('SUPABASE_SECRET_KEY'),'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error('Database unavailable');return r.json() as Promise<T>;}

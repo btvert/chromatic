@@ -52,3 +52,5 @@ input[type=checkbox]{accent-color:var(--button)}
 .role-policy-error{margin-top:8px}
 @media(max-width:680px){.role-policy-form{grid-template-columns:1fr 1fr}.role-policy-actions{grid-column:1/-1}}
 @media(max-width:400px){.role-policy-form{grid-template-columns:1fr}.role-picker-trigger{flex-wrap:wrap}}
+
+textarea{font:inherit;max-width:100%;width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:8px 12px;resize:vertical}

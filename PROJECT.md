@@ -1,6 +1,6 @@
 # chromatic — PROJECT.md
 
-Status: M4 owner-verified; M5 planned | 2026-12-01 | Repository: btvert/chromatic (public)
+Status: M4 owner-verified; M5 implemented, verification pending | 2026-12-01 | Repository: btvert/chromatic (public)
 
 ## Mission and working agreement
 
@@ -73,7 +73,7 @@ Encrypt provider keys at rest with authenticated encryption (AES-256-GCM propose
 
 ## Roadmap
 
-M4 accepted by owner; M5 is next. M1–M6 are launch scope; M7–M8 post-launch.
+M4 accepted by owner; M5 implementation pending acceptance. M1–M6 are launch scope; M7–M8 post-launch.
 
 ### M1 — Foundation
 - [ ] Establish workspace, pinned dependencies, TypeScript configuration, environment validation, CI, README and owner-approved open-source license.
@@ -102,12 +102,12 @@ M4 accepted by owner; M5 is next. M1–M6 are launch scope; M7–M8 post-launch.
 - Acceptance: overlapping roles, concurrent requests, denied channels and revoked permissions tested; no unauthorized inference.
 
 ### M5 — Context and usage
-- [ ] M5.1: Define conversation scope, opt-in and retention policy; add service-only RLS-protected context storage and migration, including reset/version tracking.
-- [ ] M5.2: Implement bounded history selection and integrate it with atomic quota admission, all invocation paths and provider message arrays.
-- [ ] M5.3: Implement member opt-in/out, conversation reset, guild-wide disable/clear, and expiry/cleanup; ensure in-flight responses cannot resurrect deleted history.
-- [ ] M5.4: Make funding selection transparent; enforce allowed funding sources, preserve explicit selection and never silently fall back to another payer.
-- [ ] M5.5: Normalize provider/authorization errors, enforce request deadlines and safe bounded retry rules; reconcile actual usage and unknown outcomes idempotently.
-- [ ] M5.6: Add personal and server usage summaries with scoped access and bounded queries; expose memory, context and system instruction settings in dashboard.
+- [x] M5.1: Define conversation scope, opt-in and retention policy; add service-only RLS-protected context storage and migration, including reset/version tracking.
+- [x] M5.2: Implement bounded history selection and integrate it with atomic quota admission, all invocation paths and provider message arrays.
+- [x] M5.3: Implement member opt-in/out, conversation reset, guild-wide disable/clear, and expiry/cleanup; ensure in-flight responses cannot resurrect deleted history.
+- [x] M5.4: Make funding selection transparent; enforce allowed funding sources, preserve explicit selection and never silently fall back to another payer.
+- [x] M5.5: Normalize provider/authorization errors, enforce request deadlines and safe bounded retry rules; reconcile actual usage and unknown outcomes idempotently.
+- [x] M5.6: Add personal and server usage summaries with scoped access and bounded queries; expose memory, context and system instruction settings in dashboard.
 - [ ] M5.7: Verify isolation, retention, reset races, quota admission with history, failure recovery, usage visibility and all three invocation paths; add repeatable SQL/unit tests and owner smoke-test guide.
 - Acceptance: no cross-tenant context leakage; no stored prompt content by default; usage recorded without plaintext secrets; limits hold under concurrent load; privacy controls verified; all functionality remains free BYOK.
 
@@ -167,3 +167,6 @@ Verification (2026-12-01): migration applied to chromatic, remote migration vers
 
 ## M4 owner acceptance and M5 planning
 Owner reported M4 tests passed on 2026-12-01, after the searchable add-role policy picker was committed. Independent runtime logs were not provided; the earlier CI checkout failure is retained as historical evidence. M4 accepted on owner report. M5 plan above is proposed, including retention, consent and funding controls; no M5 code or database changes made in this planning commit.
+
+## M5 implementation record
+Owner approved M5 plan. Migration 20261201192832 applied; old m4_reserve service access revoked to prevent bypass. New bot-only MEMORY_KEY_V1 is mandatory, 32-byte random base64 distinct from credential key. Restart bot and dashboard together; old bot cannot admit requests. M5 uses shared quota lock, encrypted five-turn history, guild/user epoch invalidation, opt-in commands and dashboard, usage aggregates and cleanup every minute while bot online. No provider retries; reconciliation retries identical payload. Full build, SQL and owner smoke testing pending; do not mark M5 accepted. No new paid infrastructure.
