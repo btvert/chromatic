@@ -1,6 +1,6 @@
 # dsweet — PROJECT.md
 
-Status: M1 foundation implementation; verification pending | 2026-11-30 | Repository: btvert/dsweet (public)
+Status: M2 restricted bot implementation; verification pending | 2026-11-30 | Repository: btvert/dsweet (public)
 
 ## Mission and working agreement
 
@@ -124,3 +124,6 @@ Update this file with each milestone, actual test evidence, decisions, blockers 
 
 ## M1 implementation record
 Workspace, dashboard preview, bot scaffold, encryption and configuration tests, Docker scaffold, CI and database migration added. Lockfile, full license text, clean build/test evidence and remote migration verification remain pending. No live inference or billing enabled.
+
+## M2 implementation record
+Discord guild-scoped slash command, mention/prefix handling, OpenAI adapter, secret-key REST access, encrypted credential retrieval, explicit payer routing, role/channel checks, local single-user test restriction, timeout and chunking implemented. Existing M1 schema applied remotely and verified earlier; no additional migration required. Local seed script and tests added. Build, live Discord and provider verification pending; atomic quotas and usage accounting remain M4/M5. Not production ready.
