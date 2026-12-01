@@ -1,10 +1,10 @@
-# dsweet — PROJECT.md
+# chromatic — PROJECT.md
 
-Status: M3 dashboard implementation; verification pending | 2026-11-30 | Repository: btvert/dsweet (public)
+Status: M3 dashboard implementation; verification pending | 2026-11-30 | Repository: btvert/chromatic (public)
 
 ## Mission and working agreement
 
-dsweet is a fully open-source Discord AI bot and administration platform. Anyone may self-host it or invite the official hosted bot for free using their own provider API key (BYOK). All software functionality is free; future revenue comes from supplying inference resources, not withholding features. DPT is a separate future module, disabled at launch, and may also be fully open source. No billing or dsweet-funded inference at initial launch. Target a usable MVP as soon as possible, ideally tonight, but do not bypass security or deployment checks. Visual polish is secondary.
+chromatic is a fully open-source Discord AI bot and administration platform. Anyone may self-host it or invite the official hosted bot for free using their own provider API key (BYOK). All software functionality is free; future revenue comes from supplying inference resources, not withholding features. DPT is a separate future module, disabled at launch, and may also be fully open source. No billing or chromatic-funded inference at initial launch. Target a usable MVP as soon as possible, ideally tonight, but do not bypass security or deployment checks. Visual polish is secondary.
 
 AGPL-3.0 is owner-approved. Full license text inclusion is pending. All source, including future billing and inference routing, may be public; production credentials, customer data and operational secrets must remain private. No paid infrastructure or monetization without owner approval.
 
@@ -32,7 +32,7 @@ Use deterministic role policy: deny rules override allows; where multiple permit
 | Monthly price | Free | $4.99 | $9.99 | $19.99 |
 | All software features | Yes | Yes | Yes | Yes |
 | Hosted bot | Yes | Yes | Yes | Yes |
-| dsweet-funded inference | No | Yes | Yes | Yes |
+| chromatic-funded inference | No | Yes | Yes | Yes |
 | Priority inference allowance | N/A | Small | Medium | Large |
 | Relaxed inference | N/A | No | Yes | Yes |
 | Advanced models | Own key | Limited | Included with allowance | Higher allowance |
@@ -40,7 +40,7 @@ Use deterministic role policy: deny rules override allows; where multiple permit
 | Additional inference credits | N/A | Available | Available | Available |
 | Open-source access | Yes | Yes | Yes | Yes |
 
-*All access subject to infrastructure, fair-use, security and abuse-prevention limits. Prices and allowances are illustrative; owner approved the table as a reference, not a commercial commitment. Subscriptions are individual, portable across participating servers where permitted. Never distribute dsweet's upstream provider keys; route authorized requests through the gateway. All software features remain free, with model access and throughput reflecting funded resources only.
+*All access subject to infrastructure, fair-use, security and abuse-prevention limits. Prices and allowances are illustrative; owner approved the table as a reference, not a commercial commitment. Subscriptions are individual, portable across participating servers where permitted. Never distribute chromatic's upstream provider keys; route authorized requests through the gateway. All software features remain free, with model access and throughput reflecting funded resources only.
 
 Midjourney-inspired priority/relaxed approach: priority uses measured allowances; relaxed uses lower-priority, lower-cost capacity and may queue or throttle. Delaying a third-party API call alone does not reduce its token cost. Do not promise unlimited inference until economics and capacity are validated. Consider self-hosted or rented GPU capacity later, not at launch. Model-specific budgets, hard aggregate spending ceilings, atomic reservations, concurrency limits, emergency shutoff, transparent fair-use terms and cost monitoring are mandatory before paid launch. Analyze privacy-conscious BYOK usage, provider prices, payment fees, free hosting overhead and heavy-user scenarios before selecting prices. No automatic charges or paid fallback.
 
