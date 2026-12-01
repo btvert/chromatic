@@ -1,6 +1,6 @@
 # chromatic — PROJECT.md
 
-Status: M3 dashboard implementation; verification pending | 2026-11-30 | Repository: btvert/chromatic (public)
+Status: M3 owner-verified; M4 planned | 2026-12-01 | Repository: btvert/chromatic (public)
 
 ## Mission and working agreement
 
@@ -73,7 +73,7 @@ Encrypt provider keys at rest with authenticated encryption (AES-256-GCM propose
 
 ## Roadmap
 
-All milestones initially pending. M1–M6 are launch scope; M7–M8 post-launch.
+M3 accepted by owner; M4 is next. M1–M6 are launch scope; M7–M8 post-launch.
 
 ### M1 — Foundation
 - [ ] Establish workspace, pinned dependencies, TypeScript configuration, environment validation, CI, README and owner-approved open-source license.
@@ -86,12 +86,19 @@ All milestones initially pending. M1–M6 are launch scope; M7–M8 post-launch.
 - Acceptance: local bot responds using a test BYOK credential; unauthorized or missing credentials fail safely.
 
 ### M3 — Dashboard and identity
-- [ ] Discord OAuth, secure sessions, server selection and live permission checks.
-- [ ] Guild and personal key management, encrypted storage, model/settings configuration.
+- [x] Discord OAuth, secure sessions, server selection and live permission checks.
+- [x] Guild and personal key management, encrypted storage, model/settings configuration.
 - Acceptance: authorized admins configure only their own guilds; members manage only their own keys; secrets never returned to browser.
 
 ### M4 — Permissions and rate limits
-- [ ] Role/channel restrictions, custom prefixes, cooldowns, quotas, token and concurrency limits, atomic reservation and reconciliation.
+- [ ] M4.1: Review schema; implement atomic quota reservation and reconciliation functions with restricted execution.
+- [ ] M4.2: Deterministic role/channel authorization; deny overrides allow and most restrictive applicable limit wins.
+- [ ] M4.3: Per-user, role and guild limits.
+- [ ] M4.4: Cooldowns, concurrency leases and duplicate-request protection.
+- [ ] M4.5: Input/output token bounds and global safety ceilings.
+- [ ] M4.6: Dashboard policy configuration with live administrator checks.
+- [ ] M4.7: Integrate all invocation paths; reconcile actual usage and failures without payer fallback.
+- [ ] M4.8: Test concurrent reservations, revoked permissions, denied channels, overlapping roles and failure recovery.
 - Acceptance: overlapping roles, concurrent requests, denied channels and revoked permissions tested; no unauthorized inference.
 
 ### M5 — Context and usage
@@ -129,4 +136,7 @@ Workspace, dashboard preview, bot scaffold, encryption and configuration tests, 
 Discord guild-scoped slash command, mention/prefix handling, OpenAI adapter, secret-key REST access, encrypted credential retrieval, explicit payer routing, role/channel checks, local single-user test restriction, timeout and chunking implemented. Existing M1 schema applied remotely and verified earlier; no additional migration required. Local seed script and tests added. Build, live Discord and provider verification pending; atomic quotas and usage accounting remain M4/M5. Not production ready.
 
 ## M3 implementation record
-Owner confirmed M2 live inference and rejection checks after resolving OpenAI balance. M3 adds Discord OAuth state verification, encrypted short-lived HttpOnly session cookies, live Discord Manage Guild/Administrator and bot installation checks, personal and guild credential management, model/prefix/channel/funding settings. Existing schema reused; no migration required. Dashboard build and live OAuth/authorization tests pending. Bot remains restricted to test guild/user; role policies and atomic quotas remain M4. Session logout clears the local cookie; server-side revocation and broader guild pagination remain hardening work.
+Owner confirmed M2 live inference and rejection checks after resolving OpenAI balance. M3 adds Discord OAuth state verification, encrypted short-lived HttpOnly session cookies, live Discord Manage Guild/Administrator and bot installation checks, personal and guild credential management, model/prefix/channel/funding settings. Existing schema reused; no migration required. Owner reported all eleven M3 verification groups passed on 2026-12-01; independent test logs were not collected. Bot remains restricted to test guild/user; role policies and atomic quotas remain M4. Session logout clears the local cookie; server-side revocation and broader guild pagination remain hardening work.
+
+## Dashboard branding
+Owner-approved multicolor square logo; neutral Vercel-inspired interface. Default dark background #101010, panels #171717, borders #292929; optional cream light background #F8F6F0, panels #F0EEE8, borders #DDDAD2. Header theme switch persists locally. Reserve color for the logo and meaningful status. Branding changes require a fresh build and browser smoke test.
