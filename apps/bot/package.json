@@ -1,0 +1,11 @@
+{
+  "name": "@dsweet/bot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --experimental-strip-types src/index.ts"
+  },
+  "dependencies": {
+    "discord.js": "14.22.1"
+  }
+}

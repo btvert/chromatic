@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {randomBytes} from 'node:crypto';import {seal,open} from '../packages/encryption/index.ts';import {requireEnv} from '../packages/config/index.ts';
+test('credentials are bound to scope',()=>{const key=randomBytes(32);const e=seal('example',key,'guild:1');assert.equal(open(e,key,'guild:1'),'example');assert.throws(()=>open(e,key,'guild:2'));assert.notEqual(seal('example',key,'guild:1').nonce,e.nonce);});
+test('missing configuration fails closed',()=>{assert.throws(()=>requireEnv('TOKEN',{}));assert.equal(requireEnv('TOKEN',{TOKEN:'test'}),'test');});

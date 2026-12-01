@@ -1,12 +1,12 @@
 # dsweet — PROJECT.md
 
-Status: planning | 2026-11-30 | Repository: btvert/dsweet (public)
+Status: M1 foundation implementation; verification pending | 2026-11-30 | Repository: btvert/dsweet (public)
 
 ## Mission and working agreement
 
 dsweet is a fully open-source Discord AI bot and administration platform. Anyone may self-host it or invite the official hosted bot for free using their own provider API key (BYOK). All software functionality is free; future revenue comes from supplying inference resources, not withholding features. DPT is a separate future module, disabled at launch, and may also be fully open source. No billing or dsweet-funded inference at initial launch. Target a usable MVP as soon as possible, ideally tonight, but do not bypass security or deployment checks. Visual polish is secondary.
 
-AGPL-3.0 is the proposed license, pending owner confirmation before adding LICENSE. All source, including future billing and inference routing, may be public; production credentials, customer data and operational secrets must remain private. No paid infrastructure or monetization without owner approval.
+AGPL-3.0 is owner-approved. Full license text inclusion is pending. All source, including future billing and inference routing, may be public; production credentials, customer data and operational secrets must remain private. No paid infrastructure or monetization without owner approval.
 
 ## Launch functionality
 
@@ -120,3 +120,7 @@ All milestones initially pending. M1–M6 are launch scope; M7–M8 post-launch.
 Confirmed: fully open-source product; free hosted BYOK and software features; individual future subscriptions; reference pricing table above; DPT deferred and separate; launch speed over polish, not security. Proposed pending confirmation: AGPL-3.0, stack, role conflict policy, hosting provider, initial default model and exact retention periods. Provider/Discord terms, actual costs and runtime compatibility require verification. No implementation or deployment has occurred in this planning commit.
 
 Update this file with each milestone, actual test evidence, decisions, blockers and next steps. Never claim tests or deployment passed without evidence.
+
+
+## M1 implementation record
+Workspace, dashboard preview, bot scaffold, encryption and configuration tests, Docker scaffold, CI and database migration added. Lockfile, full license text, clean build/test evidence and remote migration verification remain pending. No live inference or billing enabled.

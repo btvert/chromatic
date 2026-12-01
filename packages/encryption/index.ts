@@ -1,0 +1,5 @@
+import {randomBytes,createCipheriv,createDecipheriv} from 'node:crypto';
+export type Envelope={version:1;nonce:string;tag:string;ciphertext:string};
+function validate(key:Buffer){if(key.length!==32)throw new Error('Expected 32-byte encryption key');}
+export function seal(value:string,key:Buffer,scope:string):Envelope{validate(key);const nonce=randomBytes(12);const cipher=createCipheriv('aes-256-gcm',key,nonce);cipher.setAAD(Buffer.from(scope));const ciphertext=Buffer.concat([cipher.update(value,'utf8'),cipher.final()]);return {version:1,nonce:nonce.toString('base64'),tag:cipher.getAuthTag().toString('base64'),ciphertext:ciphertext.toString('base64')};}
+export function open(value:Envelope,key:Buffer,scope:string):string{validate(key);if(value.version!==1)throw new Error('Unsupported key version');const decipher=createDecipheriv('aes-256-gcm',key,Buffer.from(value.nonce,'base64'));decipher.setAAD(Buffer.from(scope));decipher.setAuthTag(Buffer.from(value.tag,'base64'));return Buffer.concat([decipher.update(Buffer.from(value.ciphertext,'base64')),decipher.final()]).toString('utf8');}
