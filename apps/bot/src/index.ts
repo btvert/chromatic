@@ -14,31 +14,44 @@ type Settings={enabled:boolean;model:string|null;prefix:string;allowed_channels:
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent]});
 const mentions={parse:[] as never[],repliedUser:false};
 let busy=false,last=0;
+function failure(stage:string,error:unknown){
+ const e=error as {code?:unknown;status?:unknown;name?:unknown}|null;
+ const name=e?.name;
+ console.error('dsweet failure',{stage,name:typeof name==='string'&&['Error','TypeError','TimeoutError','AbortError','DiscordAPIError'].includes(name)?name:'other',code:typeof e?.code==='number'?e.code:undefined,status:typeof e?.status==='number'?e.status:undefined});
+}
 async function settings(){return (await db.rows<Settings>('guild_settings',{guild_id:guild}))[0];}
 async function infer(user:string,channel:string,roles:string[],prompt:string,source:string|null){
  if(user!==tester||busy)throw new Error('Not available');
  busy=true;
+ const started=Date.now();let stage='settings';
  try{
  const s=await settings();if(!s?.enabled||!s.model||!s.allowed_channels.includes(channel))throw new Error('Not authorized');
+ stage='role policy';
  const policies=await db.rows<{role_id:string;allowed:boolean}>('role_policies',{guild_id:guild});
  if(!allowed(roles,policies)||Date.now()-last<Math.max(10,s.cooldown_seconds)*1000)throw new Error('Not authorized');
+ stage='prompt validation';
  if(!prompt.trim()||Buffer.byteLength(prompt,'utf8')>Math.min(4096,s.input_limit)||Buffer.byteLength(s.system_instructions,'utf8')>4096)throw new Error('Invalid prompt');
+ stage='funding selection';
  const u=(await db.rows<{preferred_funding:string|null}>('user_settings',{user_id:user}))[0];
  const payer=funding(source,u?.preferred_funding??null,s.funding_source);
+ stage='credential retrieval/decryption';
  const credential=await db.credential(payer,payer==='guild'?guild:user);
+ stage='OpenAI inference';
  last=Date.now();return await openai.infer(credential,s.model,prompt,s.system_instructions,Math.min(1024,s.output_limit));
- }finally{busy=false;}
+ }catch(error){failure(stage,error);throw error;}finally{busy=false;console.info('Inference attempt finished',{durationMs:Date.now()-started});}
 }
 const command=new SlashCommandBuilder().setName('ask').setDescription('Ask dsweet').addStringOption(o=>o.setName('prompt').setDescription('Your question').setRequired(true).setMaxLength(4000)).addStringOption(o=>o.setName('funding').setDescription('Choose whose API key to use').addChoices({name:'Personal',value:'personal'},{name:'Server',value:'guild'}));
 client.on('interactionCreate',async i=>{
  if(!i.isChatInputCommand()||i.commandName!=='ask'||i.guildId!==guild)return;
- try{await i.deferReply();const member=await i.guild!.members.fetch({user:i.user.id,force:true});const answer=await infer(i.user.id,i.channelId,[...member.roles.cache.keys()],i.options.getString('prompt',true),i.options.getString('funding'));const parts=chunks(answer);await i.editReply({content:parts[0],allowedMentions:mentions});for(const part of parts.slice(1))await i.followUp({content:part,allowedMentions:mentions});}catch{if(i.deferred)await i.editReply({content:'Request unavailable. Check configuration, permissions or cooldown.',allowedMentions:mentions}).catch(()=>{});}
+ let stage='interaction defer/member lookup';const started=Date.now();
+ try{await i.deferReply();const member=await i.guild!.members.fetch({user:i.user.id,force:true});stage='inference';const answer=await infer(i.user.id,i.channelId,[...member.roles.cache.keys()],i.options.getString('prompt',true),i.options.getString('funding'));stage='Discord delivery';const parts=chunks(answer);await i.editReply({content:parts[0],allowedMentions:mentions});for(const part of parts.slice(1))await i.followUp({content:part,allowedMentions:mentions});console.info('Discord response delivered',{durationMs:Date.now()-started});}catch(error){failure(stage,error);if(i.deferred)await i.editReply({content:'Request unavailable. Check configuration, permissions or cooldown.',allowedMentions:mentions}).catch(()=>{});}
 });
 client.on('messageCreate',async m=>{
  if(m.guildId!==guild||m.author.bot||m.webhookId||m.author.id!==tester)return;
- try{const s=await settings();if(!s?.enabled)return;const mention=new RegExp('^<@!?'+client.user!.id+'>');const match=m.content.match(mention);if(!match&&!m.content.startsWith(s.prefix))return;const prompt=m.content.slice(match?match[0].length:s.prefix.length).trim();const member=await m.guild!.members.fetch({user:m.author.id,force:true});const answer=await infer(m.author.id,m.channelId,[...member.roles.cache.keys()],prompt,null);for(const part of chunks(answer))await m.reply({content:part,allowedMentions:mentions});}catch{await m.reply({content:'Request unavailable. Check configuration, permissions or cooldown.',allowedMentions:mentions}).catch(()=>{});}
+ let stage='message settings';const started=Date.now();
+ try{const s=await settings();if(!s?.enabled)return;const mention=new RegExp('^<@!?'+client.user!.id+'>');const match=m.content.match(mention);if(!match&&!m.content.startsWith(s.prefix))return;const prompt=m.content.slice(match?match[0].length:s.prefix.length).trim();stage='member lookup';const member=await m.guild!.members.fetch({user:m.author.id,force:true});stage='inference';const answer=await infer(m.author.id,m.channelId,[...member.roles.cache.keys()],prompt,null);stage='Discord delivery';for(const part of chunks(answer))await m.reply({content:part,allowedMentions:mentions});console.info('Discord response delivered',{durationMs:Date.now()-started});}catch(error){failure(stage,error);await m.reply({content:'Request unavailable. Check configuration, permissions or cooldown.',allowedMentions:mentions}).catch(()=>{});}
 });
 client.once('clientReady',()=>console.log('dsweet test bot online'));
 client.on('error',()=>console.error('Discord client error'));
 async function start(){await new REST({version:'10'}).setToken(token).put(Routes.applicationGuildCommands(app,guild),{body:[command.toJSON()]});await client.login(token);}
-start().catch(()=>{console.error('Bot startup failed');process.exitCode=1;client.destroy();});
+start().catch(error=>{failure('startup command registration/login',error);process.exitCode=1;client.destroy();});
