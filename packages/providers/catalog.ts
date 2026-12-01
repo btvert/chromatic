@@ -1,4 +1,4 @@
-export const models={openai:['gpt-4o-mini','gpt-4o','gpt-4.1-mini','gpt-4.1'],anthropic:['claude-sonnet-4-6','claude-haiku-4-5-20251001'],gemini:['gemini-2.5-flash','gemini-2.5-flash-lite']} as const;
+export const models={openai:['gpt-4o-mini','gpt-4o','gpt-4.1-mini','gpt-4.1'],anthropic:['claude-sonnet-4-6','claude-haiku-4-5-20251001'],gemini:['gemini-3.8-flash','gemini-3.5-flash-lite']} as const;
 export type ProviderId=keyof typeof models;
 export const providerNames:Record<ProviderId,string>={openai:'OpenAI',anthropic:'Anthropic Claude',gemini:'Google Gemini'};
 export const providers=Object.keys(models) as ProviderId[];
