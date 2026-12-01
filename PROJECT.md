@@ -1,6 +1,6 @@
 # chromatic — PROJECT.md
 
-Status: M3 owner-verified; M4 planned | 2026-12-01 | Repository: btvert/chromatic (public)
+Status: M3 owner-verified; M4 implementation pending verification | 2026-12-01 | Repository: btvert/chromatic (public)
 
 ## Mission and working agreement
 
@@ -73,7 +73,7 @@ Encrypt provider keys at rest with authenticated encryption (AES-256-GCM propose
 
 ## Roadmap
 
-M3 accepted by owner; M4 is next. M1–M6 are launch scope; M7–M8 post-launch.
+M3 accepted by owner; M4 implementation in review. M1–M6 are launch scope; M7–M8 post-launch.
 
 ### M1 — Foundation
 - [ ] Establish workspace, pinned dependencies, TypeScript configuration, environment validation, CI, README and owner-approved open-source license.
@@ -140,3 +140,10 @@ Owner confirmed M2 live inference and rejection checks after resolving OpenAI ba
 
 ## Dashboard branding
 Owner-approved multicolor square logo; neutral Vercel-inspired interface. Default dark background #101010, panels #171717, borders #292929; optional cream light background #F8F6F0, panels #F0EEE8, borders #DDDAD2. Header theme switch persists locally. Reserve color for the logo and meaningful status. Branding changes require a fresh build and browser smoke test.
+
+## M4 implementation record
+Atomic service-role-only admission and reconciliation RPCs; a single short advisory transaction lock serializes admission and finish across bot processes. All slash, mention and prefix paths share the quota path. Live Discord membership lookup supplies role IDs; empty allow sets deny, deny wins, overlapping role limits take the minimum and each matching role also has an aggregate limit. Dashboard adds live-verified role editing and guild limits. Test guild/user restriction remains in force.
+
+Provisional preview defaults: 6 member requests/min, 30 guild requests/min, 2 guild concurrent requests, 50k member and 250k guild tokens per rolling 24 hours. Global ceilings: 240 requests/min, 16 concurrent, 2M reserved/charged tokens per rolling 24 hours, 1 active request per user globally. Input budget uses UTF-8 byte count including system instructions plus 128 tokens conservative framing allowance; output cap 1024, context cap 8192. Cooldown 2–300 seconds (default 10). Duplicate request IDs retained in ledger; failed attempts count toward request/cooldown windows. 90-second leases recover concurrency after crashes; unknown provider outcomes remain conservatively charged, pre-dispatch failures release token budget, successful requests record actual provider tokens. No retries or payer fallback. Usage ledger contains metadata only. No new paid services. Limits provisional pending owner review; full retention/cleanup policy deferred to M5/M6.
+ 
+Verification pending: migration application, SQL assertions, parallel-session contention, local typecheck/build/test, dashboard/Discord smoke test. Do not remove test restrictions or mark M4 accepted until verified.

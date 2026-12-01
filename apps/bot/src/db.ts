@@ -10,6 +10,11 @@ export class Database {
  console.info('Database response',{table,status:res.status});
  if(!res.ok)throw new Error('Database unavailable');return await res.json() as T[];
  }
+ async rpc<T>(name:'m4_reserve'|'m4_finish',body:Record<string,unknown>):Promise<T>{
+ const res=await fetch(new URL('/rest/v1/rpc/'+name,this.url),{method:'POST',headers:{apikey:this.secret,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+ if(!res.ok)throw new Error('Quota database unavailable');
+ return await res.json() as T;
+ }
  async credential(source:'personal'|'guild',id:string){
  const rows=await this.rows<{key_version:number;nonce:string;tag:string;ciphertext:string}>('credentials',{[source==='guild'?'guild_id':'user_id']:id,provider:'openai'});
  if(rows.length!==1||rows[0].key_version!==1)throw new Error('Credential unavailable');
