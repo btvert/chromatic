@@ -10,7 +10,16 @@ export async function consume(state:string){const c=await cookies();const expect
 export async function login(token:string,expires:number){const n=randomBytes(12),cipher=createCipheriv('aes-256-gcm',sessionKey(),n);const body=Buffer.concat([cipher.update(JSON.stringify({token,exp:Date.now()+Math.min(expires,3600)*1000})),cipher.final()]);(await cookies()).set('dsweet_session',Buffer.concat([n,cipher.getAuthTag(),body]).toString('base64url'),{...opts(),maxAge:Math.min(expires,3600)});}
 export async function logout(){(await cookies()).delete('dsweet_session');}
 export async function token(){try{const raw=Buffer.from((await cookies()).get('dsweet_session')?.value??'','base64url');const d=createDecipheriv('aes-256-gcm',sessionKey(),raw.subarray(0,12));d.setAuthTag(raw.subarray(12,28));const s=JSON.parse(Buffer.concat([d.update(raw.subarray(28)),d.final()]).toString());if(typeof s.token==='string'&&s.exp>Date.now())return s.token as string;}catch{}throw new Error('Login required');}
-export async function discord<T>(path:string,bot=false):Promise<T>{const r=await fetch('https://discord.com/api/v10'+path,{headers:{Authorization:bot?'Bot '+env('DISCORD_BOT_TOKEN'):'Bearer '+await token()},cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok){console.warn('Discord REST rejected',{operation:path.startsWith('/users/')?'user lookup':path.endsWith('/channels')?'channel lookup':'bot installation',status:r.status,bot});throw new Error('Discord unavailable');}return r.json();}
+export async function discord<T>(path:string,bot=false):Promise<T>{
+ const authorization=bot?'Bot '+env('DISCORD_BOT_TOKEN'):'Bearer '+await token();
+ for(let attempt=0;attempt<2;attempt++){
+ const r=await fetch('https://discord.com/api/v10'+path,{headers:{Authorization:authorization},cache:'no-store',signal:AbortSignal.timeout(10000)});
+ if(r.ok)return r.json();
+ const operation=path==='/users/@me/guilds?limit=200'?'guild list':path==='/users/@me'?'identity':path.endsWith('/channels')?'channel lookup':'bot installation';
+ if(r.status===429){const retry=Number(r.headers.get('retry-after')??'NaN');console.warn('Discord rate limit',{operation,retryAfter:Number.isFinite(retry)?retry:null});if(attempt===0&&Number.isFinite(retry)&&retry>=0&&retry<=3){await new Promise(resolve=>setTimeout(resolve,Math.ceil(retry*1000)+100));continue;}throw new Error('Discord rate limited. Wait before retrying.');}
+ console.warn('Discord REST rejected',{operation,status:r.status,bot});throw new Error('Discord unavailable');
+ }throw new Error('Discord unavailable');
+}
 export type Guild={id:string;name:string;permissions:string;owner?:boolean};
 export type Channel={id:string;name:string;type:number};
 export function manageable(g:Guild){return g.owner===true||(BigInt(g.permissions)&BigInt(40))!==BigInt(0);}
