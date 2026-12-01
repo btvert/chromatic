@@ -1,6 +1,9 @@
 import {open} from '../../../packages/encryption/index.ts';
 export class Database {
- constructor(private url:string,private secret:string,private key:Buffer){}
+ private url:string;
+ private secret:string;
+ private key:Buffer;
+ constructor(url:string,secret:string,key:Buffer){this.url=url;this.secret=secret;this.key=key;}
  async rows<T>(table:string,filters:Record<string,string>):Promise<T[]>{
  const url=new URL('/rest/v1/'+table,this.url);for(const [k,v] of Object.entries(filters))url.searchParams.set(k,'eq.'+v);
  const res=await fetch(url,{headers:{apikey:this.secret},signal:AbortSignal.timeout(10000)});
