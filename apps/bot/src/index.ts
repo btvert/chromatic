@@ -85,7 +85,9 @@ client.on('interactionCreate',async i=>{
 });
 client.on('messageCreate',async m=>{
  if(!m.guildId||m.author.bot||m.webhookId||!allowed(m.guildId,m.author.id)||stopping||active>=32)return;
- const guild=m.guildId;active++;
+ const guild=m.guildId;
+ if(!prefixEnabled&&!m.content.startsWith('<@'+client.user?.id+'>')&&!m.content.startsWith('<@!'+client.user?.id+'>'))return;
+ active++;
  let stage='message settings';let invoked=false;const started=Date.now();
  try{const s=await settings(guild);if(!s?.enabled)return;const mention=new RegExp('^<@!?'+client.user!.id+'>');const match=m.content.match(mention);if(!match&&(!prefixEnabled||!m.content.startsWith(s.prefix)))return;invoked=true;const prompt=m.content.slice(match?match[0].length:s.prefix.length).trim();stage='member lookup';const member=await m.guild!.members.fetch({user:m.author.id,force:true});stage='inference';const answer=await infer('m:'+m.id,guild,m.author.id,m.channelId,[...member.roles.cache.keys()],prompt,null);stage='Discord delivery';for(const part of chunks(answer))await m.reply({content:part,allowedMentions:mentions});console.info('Discord response delivered',{durationMs:Date.now()-started});}catch(error){failure(stage,error);if(invoked)await m.reply({content:userError(error),allowedMentions:mentions}).catch(()=>{});}finally{active--;}
 });

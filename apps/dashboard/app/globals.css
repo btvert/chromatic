@@ -110,3 +110,5 @@ fieldset{border:1px solid var(--border);border-radius:8px;min-width:0}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.switch-track:after{transition:none}}
 
 .providers-list{display:grid;gap:10px}.provider-card{border:1px solid var(--border);border-radius:8px;padding:12px;background:var(--surface);min-width:0}.provider-card .usage-row-heading{flex-wrap:wrap}.provider-card .stack-form{margin-top:10px}.provider-models{padding-left:18px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+
+.provider-card summary{cursor:pointer;list-style:none}.provider-card summary::-webkit-details-marker{display:none}.provider-card summary:after{content:'+';color:var(--muted)}.provider-card[open] summary:after{content:'−'}.setup-strip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px;color:var(--muted);font-size:12px}.setup-strip span{border:1px solid var(--border);padding:6px 9px;border-radius:6px}.setup-strip .setup-done{color:var(--accent)}

@@ -1,12 +1,12 @@
 # chromatic — PROJECT.md
 
-Status: M5 owner-verified; M6 owner-approved with multi-provider launch scope | 2026-12-01 | Repository: btvert/chromatic (public)
+Status: M6 release candidate source implemented in part; database verified; local build, provider beta and launch gates outstanding | 2026-12-01 | Repository: btvert/chromatic (public)
 
 ## Mission and working agreement
 
 chromatic is a fully open-source Discord AI bot and administration platform. Anyone may self-host it or invite the official hosted bot for free using their own provider API key (BYOK). All software functionality is free; future revenue comes from supplying inference resources, not withholding features. DPT is a separate future module, disabled at launch, and may also be fully open source. No billing or chromatic-funded inference at initial launch. Target a usable MVP as soon as possible, ideally tonight, but do not bypass security or deployment checks. Visual polish is secondary.
 
-AGPL-3.0 is owner-approved. Full license text inclusion is pending. All source, including future billing and inference routing, may be public; production credentials, customer data and operational secrets must remain private. No paid infrastructure or monetization without owner approval.
+AGPL-3.0-only is owner-approved. Complete license text included during M6. All source, including future billing and inference routing, may be public; production credentials, customer data and operational secrets must remain private. No paid infrastructure or monetization without owner approval.
 
 ## Launch functionality
 
@@ -73,7 +73,7 @@ Encrypt provider keys at rest with authenticated encryption (AES-256-GCM propose
 
 ## Roadmap
 
-M5 accepted by owner; M6 approved, including expanded BYOK provider support. M1–M6 are launch scope; M7–M8 post-launch.
+M5 accepted by owner; M6 release candidate under verification. Public launch not approved. M1–M6 are launch scope; M7–M8 post-launch.
 
 ### M1 — Foundation
 - [ ] Establish workspace, pinned dependencies, TypeScript configuration, environment validation, CI, README and owner-approved open-source license.
@@ -204,3 +204,10 @@ Detailed M6 plan prepared following owner feedback on the dashboard. Planning on
 
 ## M6 approval and provider expansion (2026-12-01)
 Owner approved the M6 plan and requested support for Gemini, Claude and other provider credentials, including additional fields when required. Repository inspection confirms current inference, credential validation, database provider constraint and admission model allowlist are OpenAI-only. M6.P added before public launch. This commit updates planning only; no adapter, schema, credentials, deployment or public-mode changes have been made. Direct OpenAI/Claude/Gemini are required; other integrations are evaluated and enabled only after verification.
+
+## M6 implementation and verification record (2026-12-01)
+Source commits include 888a28a (provider schema), 5b18853 (native adapters and modes), 0073639 (provider dashboard), 0c348a3 (SQL tests), 4d5d5bf (sessions), 9f0c238 (service switch and Gemini refresh), 8d37301 (release docs/security headers/CI). Current implementation: direct OpenAI, Claude, Gemini; fixed audited-candidate model catalog intersected with live provider discovery on explicit save/check, optional Claude workspace field, provider-scoped encrypted credentials/history, provider/model usage and administrator-approved alternatives. Existing OpenAI credentials/memory remain backwards-compatible; old M5 admission temporarily restricted to OpenAI until coordinated cutover. Additional adapters and dynamic unrestricted catalog/cache are not implemented. Gemini candidates refreshed to 3.5 Flash-Lite and 3.8 Flash using current official model/thinking docs; live model/key tests still mandatory. No arbitrary endpoints.
+
+Applied remote migrations 20261201222119_m6_direct_providers, 20261201222455_m6_dashboard_sessions, 20261201222616_m6_service_gate_catalog. Foundation filename aligned to remote history. Rollback-only M6 SQL tests passed after catalog refresh (provider isolation, allowlist, attribution, account deletion preventing stale memory writes, legacy guard, uninstall and ACL). Separate session revocation and kill-switch SQL checks passed; switch restored true. Latest Supabase security advisor reports only 10 intentionally service-only RLS INFO findings; prior rls_auto_enable warnings resolved. No independent live provider credentials used. No existing user credentials changed.
+
+M6.1 partial: license, README, pinned Next 16.4.5 per November security release, CI requires npm ci; lockfile not generated because sandbox cannot resolve GitHub/npm, checkout failure remains unresolved. Owner must run npm install and commit generated lockfile; run audit and build. M6.2 partial: server-side hashed session revocation, account deletion with ledger retention, uninstall handler, baseline CSP/security headers, emergency service gate, secret scan and regression tests; full audit, nonce CSP, rotation/restore, in-flight revocation and historical secret scan pending. M6.3 implemented in source (preview/beta/public, no public activation, bounded ingress and graceful shutdown), multi-guild live test pending. M6.4 implemented in source (invite, setup status, provider forms, confirmations/save feedback), accessibility/browser tests pending. M6.5 draft docs/license/privacy/terms routes added; operator contact/legal review and notices pending. M6.6 source Docker/readiness/restart/logging and deployment guide added; lockfile, Docker verification, hosting selection, backups/restore, DNS/HTTPS/OAuth and deployment remain pending. M6.7–M6.8 not completed; no live beta or release. M6.P direct adapters and provider policy/storage are implemented in source; discovery is intentionally conservative, actual keys and billing/usage bounds require live validation. No paid infrastructure, public invite rollout, billing or DPT changes. See docs/m6-release.md. Do not mark M6 accepted or public-ready until all release gates pass.
