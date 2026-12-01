@@ -13,7 +13,7 @@ export async function token(){try{const raw=Buffer.from((await cookies()).get('d
 export async function discord<T>(path:string,bot=false):Promise<T>{const r=await fetch('https://discord.com/api/v10'+path,{headers:{Authorization:bot?'Bot '+env('DISCORD_BOT_TOKEN'):'Bearer '+await token()},cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error('Discord unavailable');return r.json();}
 export type Guild={id:string;name:string;permissions:string;owner?:boolean};
 export type Channel={id:string;name:string;type:number};
-export function manageable(g:Guild){return g.owner===true||(BigInt(g.permissions)&40n)!==0n;}
+export function manageable(g:Guild){return g.owner===true||(BigInt(g.permissions)&BigInt(40))!==BigInt(0);}
 export async function me(){return discord<{id:string;username:string}>('/users/@me');}
 export async function guilds(){return (await discord<Guild[]>('/users/@me/guilds?limit=200')).filter(manageable);}
 export async function authorize(id:string){if(!/^\d{1,20}$/.test(id)||!(await guilds()).some(g=>g.id===id))throw new Error('Forbidden');await discord('/guilds/'+id,true);}
