@@ -1,0 +1,22 @@
+import {cookies} from 'next/headers';
+import {createCipheriv,createDecipheriv,randomBytes,timingSafeEqual} from 'node:crypto';
+import {seal} from '../../../packages/encryption/index';
+export function env(n:string){const v=process.env[n];if(!v)throw new Error('Missing configuration');return v;}
+export function origin(){const u=new URL(env('DASHBOARD_URL'));if(u.protocol!=='https:'&&!(u.protocol==='http:'&&u.hostname==='localhost'))throw new Error('Invalid origin');return u.origin;}
+const opts=()=>({httpOnly:true,secure:origin().startsWith('https:'),sameSite:'lax' as const,path:'/'});
+function sessionKey(){const k=Buffer.from(env('DASHBOARD_SESSION_KEY'),'base64');if(k.length!==32)throw new Error('Invalid session key');return k;}
+export async function begin(){const state=randomBytes(32).toString('hex');(await cookies()).set('dsweet_state',state,{...opts(),maxAge:600});return state;}
+export async function consume(state:string){const c=await cookies();const expected=c.get('dsweet_state')?.value;c.delete('dsweet_state');if(!expected||state.length!==expected.length||!timingSafeEqual(Buffer.from(state),Buffer.from(expected)))throw new Error('Invalid state');}
+export async function login(token:string,expires:number){const n=randomBytes(12),cipher=createCipheriv('aes-256-gcm',sessionKey(),n);const body=Buffer.concat([cipher.update(JSON.stringify({token,exp:Date.now()+Math.min(expires,3600)*1000})),cipher.final()]);(await cookies()).set('dsweet_session',Buffer.concat([n,cipher.getAuthTag(),body]).toString('base64url'),{...opts(),maxAge:Math.min(expires,3600)});}
+export async function logout(){(await cookies()).delete('dsweet_session');}
+export async function token(){try{const raw=Buffer.from((await cookies()).get('dsweet_session')?.value??'','base64url');const d=createDecipheriv('aes-256-gcm',sessionKey(),raw.subarray(0,12));d.setAuthTag(raw.subarray(12,28));const s=JSON.parse(Buffer.concat([d.update(raw.subarray(28)),d.final()]).toString());if(typeof s.token==='string'&&s.exp>Date.now())return s.token as string;}catch{}throw new Error('Login required');}
+export async function discord<T>(path:string,bot=false):Promise<T>{const r=await fetch('https://discord.com/api/v10'+path,{headers:{Authorization:bot?'Bot '+env('DISCORD_BOT_TOKEN'):'Bearer '+await token()},cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error('Discord unavailable');return r.json();}
+export type Guild={id:string;name:string;permissions:string;owner?:boolean};
+export type Channel={id:string;name:string;type:number};
+export function manageable(g:Guild){return g.owner===true||(BigInt(g.permissions)&40n)!==0n;}
+export async function me(){return discord<{id:string;username:string}>('/users/@me');}
+export async function guilds(){return (await discord<Guild[]>('/users/@me/guilds?limit=200')).filter(manageable);}
+export async function authorize(id:string){if(!/^\d{1,20}$/.test(id)||!(await guilds()).some(g=>g.id===id))throw new Error('Forbidden');await discord('/guilds/'+id,true);}
+export async function channels(id:string){await authorize(id);return (await discord<Channel[]>('/guilds/'+id+'/channels',true)).filter(c=>[0,5].includes(c.type));}
+export async function db<T>(table:string,params:Record<string,string>,method='GET',body?:unknown):Promise<T>{const u=new URL('/rest/v1/'+table,env('SUPABASE_URL'));for(const [k,v] of Object.entries(params))u.searchParams.set(k,v);const r=await fetch(u,{method,headers:{apikey:env('SUPABASE_SECRET_KEY'),'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error('Database unavailable');return (method==='GET'?await r.json():undefined) as T;}
+export async function credential(scope:'user'|'guild',id:string,value:string|null){const field=scope+'_id';if(value===null){await db('credentials',{[field]:'eq.'+id,provider:'eq.openai'},'DELETE');return;}if(!/^sk-[\x21-\x7e]{10,500}$/.test(value))throw new Error('Invalid API key');const e=seal(value,Buffer.from(env('CREDENTIAL_KEY_V1'),'base64'),scope+':'+id);const hex=(s:string)=>'\\x'+Buffer.from(s,'base64').toString('hex');await db('credentials',{on_conflict:field+',provider'},'POST',{[field]:id,provider:'openai',key_version:1,nonce:hex(e.nonce),tag:hex(e.tag),ciphertext:hex(e.ciphertext)});}
