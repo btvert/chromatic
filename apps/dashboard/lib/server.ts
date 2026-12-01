@@ -20,10 +20,10 @@ export async function discord<T>(path:string,bot=false):Promise<T>{
  console.warn('Discord REST rejected',{operation,status:r.status,bot});throw new Error('Discord unavailable');
  }throw new Error('Discord unavailable');
 }
-export type Guild={id:string;name:string;permissions:string;owner?:boolean};
+export type Guild={id:string;name:string;permissions:string;owner?:boolean;icon?:string|null};
 export type Channel={id:string;name:string;type:number};
 export function manageable(g:Guild){return g.owner===true||(BigInt(g.permissions)&BigInt(40))!==BigInt(0);}
-export async function me(){return discord<{id:string;username:string}>('/users/@me');}
+export async function me(){return discord<{id:string;username:string;global_name?:string|null;avatar?:string|null;discriminator?:string}>('/users/@me');}
 export async function guilds(){return (await discord<Guild[]>('/users/@me/guilds?limit=200')).filter(manageable);}
 export async function authorize(id:string){if(!/^\d{1,20}$/.test(id)||!(await guilds()).some(g=>g.id===id))throw new Error('Forbidden');await discord('/guilds/'+id,true);}
 export async function channels(id:string,verifiedGuilds?:Guild[]){if(verifiedGuilds){if(!/^\d{1,20}$/.test(id)||!verifiedGuilds.some(g=>g.id===id&&manageable(g)))throw new Error('Forbidden');await discord('/guilds/'+id,true);}else await authorize(id);return (await discord<Channel[]>('/guilds/'+id+'/channels',true)).filter(c=>[0,5].includes(c.type));}

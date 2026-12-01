@@ -1,6 +1,6 @@
 # chromatic — PROJECT.md
 
-Status: M4 owner-verified; M5 implemented, verification pending | 2026-12-01 | Repository: btvert/chromatic (public)
+Status: M5 owner-verified; dashboard layout refresh pending verification | 2026-12-01 | Repository: btvert/chromatic (public)
 
 ## Mission and working agreement
 
@@ -73,7 +73,7 @@ Encrypt provider keys at rest with authenticated encryption (AES-256-GCM propose
 
 ## Roadmap
 
-M4 accepted by owner; M5 implementation pending acceptance. M1–M6 are launch scope; M7–M8 post-launch.
+M5 accepted by owner; dashboard layout refresh before M6. M1–M6 are launch scope; M7–M8 post-launch.
 
 ### M1 — Foundation
 - [ ] Establish workspace, pinned dependencies, TypeScript configuration, environment validation, CI, README and owner-approved open-source license.
@@ -108,7 +108,7 @@ M4 accepted by owner; M5 implementation pending acceptance. M1–M6 are launch s
 - [x] M5.4: Make funding selection transparent; enforce allowed funding sources, preserve explicit selection and never silently fall back to another payer.
 - [x] M5.5: Normalize provider/authorization errors, enforce request deadlines and safe bounded retry rules; reconcile actual usage and unknown outcomes idempotently.
 - [x] M5.6: Add personal and server usage summaries with scoped access and bounded queries; expose memory, context and system instruction settings in dashboard.
-- [ ] M5.7: Verify isolation, retention, reset races, quota admission with history, failure recovery, usage visibility and all three invocation paths; add repeatable SQL/unit tests and owner smoke-test guide.
+- [x] M5.7: Verify isolation, retention, reset races, quota admission with history, failure recovery, usage visibility and all three invocation paths; add repeatable SQL/unit tests and owner smoke-test guide.
 - Acceptance: no cross-tenant context leakage; no stored prompt content by default; usage recorded without plaintext secrets; limits hold under concurrent load; privacy controls verified; all functionality remains free BYOK.
 
 #### M5 proposed design (for owner review)
@@ -172,3 +172,6 @@ Owner reported M4 tests passed on 2026-12-01, after the searchable add-role poli
 Owner approved M5 plan. Migration 20261201192832 applied; old m4_reserve service access revoked to prevent bypass. New bot-only MEMORY_KEY_V1 is mandatory, 32-byte random base64 distinct from credential key. Restart bot and dashboard together; old bot cannot admit requests. M5 uses shared quota lock, encrypted five-turn history, guild/user epoch invalidation, opt-in commands and dashboard, usage aggregates and cleanup every minute while bot online. No provider retries; reconciliation retries identical payload. Rollback-only SQL smoke tests passed for default-off, opt-in, history quota budget, reset and disable races, four-scope isolation, funding rejection, usage and restricted RPC grants. Full build and owner smoke testing pending; do not mark M5 accepted. No new paid infrastructure.
 
 M5 verification guide: docs/m5-verification.md. Personal cross-guild usage shows consumption rather than a misleading universal remaining quota; server usage shows remaining configured guild budget. Cleanup runs only while bot online (expired history never read). Security advisor: eight service-only RLS tables INFO; existing rls_auto_enable warnings remain; two newly created unused-index INFO notices are expected at preview scale. No new M5 RPC exposure warning. Live bot/dashboard and full CI remain unverified.
+
+## M5 owner acceptance and dashboard refresh
+Owner reported M5 works and has been verified on 2026-12-01; independent browser/CI logs for acceptance were not supplied. Owner approved MEE6-inspired layout mockup with official four-quadrant chromatic logo. The dashboard now uses separate personal and manageable-server workspaces, authenticated Discord avatars and server icons with fallbacks, searchable server dropdowns, navigation/search for real settings, responsive horizontal cards, and purple accents per mockup while retaining cream light mode. Personal and server settings/data are fetched only for their own workspace. Existing M4/M5 server actions, consent, quotas, credentials and authorization are retained. General/context/limits save together via one form; role, key and deletion actions remain independent. No placeholder notifications, modules, premium features or new infrastructure. No stored secret is exposed for viewing or copying. Owner-provided logo cropped to the square mark for display; matching existing SVG favicon retained. Dashboard refresh requires local build and browser smoke testing; M6 not started.
