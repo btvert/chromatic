@@ -1,6 +1,6 @@
 # chromatic — PROJECT.md
 
-Status: M5 owner-verified; dashboard layout refresh pending verification | 2026-12-01 | Repository: btvert/chromatic (public)
+Status: M5 owner-verified; dashboard refresh owner-positive; M6 planned | 2026-12-01 | Repository: btvert/chromatic (public)
 
 ## Mission and working agreement
 
@@ -73,7 +73,7 @@ Encrypt provider keys at rest with authenticated encryption (AES-256-GCM propose
 
 ## Roadmap
 
-M5 accepted by owner; dashboard layout refresh before M6. M1–M6 are launch scope; M7–M8 post-launch.
+M5 accepted by owner; M6 planned, pending implementation approval. M1–M6 are launch scope; M7–M8 post-launch.
 
 ### M1 — Foundation
 - [ ] Establish workspace, pinned dependencies, TypeScript configuration, environment validation, CI, README and owner-approved open-source license.
@@ -124,10 +124,24 @@ M5 accepted by owner; dashboard layout refresh before M6. M1–M6 are launch sco
 - Acceptance tests: stateless by default; opt-in follow-up works; isolate guild/channel/user/payer; disabled/expired memory ignored; reset and opt-out during in-flight request cannot resurrect content; oldest turns pruned; all retained history counted by quota; deny/role revoke blocks inference; explicit disallowed/missing key fails without fallback; upstream timeout and unknown outcomes reconcile conservatively; duplicate and parallel requests cannot double charge; personal vs guild analytics inaccessible to unauthorized users; no plaintext transcript/key in DB/logs; cleanup preserves live quota and dedup windows; slash/mention/prefix and dashboard survive restart.
 
 ### M6 — Security, deployment and public launch
-- [ ] Security review, tests, dependency audit, privacy/terms and self-hosting documentation.
-- [ ] Deploy bot/dashboard with approved hosting, database migrations, HTTPS, monitoring, backups and rollback; configure Discord intents and OAuth redirects.
-- [ ] Test invite, configuration, prompting, permissions, rate limits, deletion and restart persistence end to end.
-- Acceptance: owner approves public BYOK launch; no critical unresolved security issues; DPT and billing disabled.
+- [ ] M6.1: Release baseline and reproducible builds — repair CI checkout, commit npm lockfile, use npm ci, validate dashboard refresh and Docker build, reconcile foundation migration filename against actual history, include complete AGPL-3.0-only license and dependency notices, refresh README. No production release with failed/skipped mandatory CI.
+- [ ] M6.2: Security and privacy hardening — audit every server action, database grant/RLS/RPC, tenant and payer boundary, OAuth state/session revocation, pagination, role/channel revocation, secret redaction, CSP/security headers and dependency/secret scanning. Resolve prior rls_auto_enable advisor warnings appropriately; test encrypted credential/memory key rotation and restore procedures. Add account-data deletion and guild-uninstall cleanup policy; preserve active quota/dedup windows and document provider/backup retention.
+- [ ] M6.3: Multi-server bot runtime — replace hardcoded test guild/user with explicit preview/allowlisted beta/public modes; derive guild/user/channel from each verified Discord event; retain fail-closed M5 admission, isolated memory, payer routing and global ceilings. Register commands appropriately, use slash/mentions as core entry points, enable custom prefix only where Message Content intent is available and approved. Add bounded ingress, event filtering, rate-limit handling, graceful shutdown and an operator kill switch. New servers disabled until configured and authorized.
+- [ ] M6.4: Onboarding and dashboard release UX — official minimal-permission Discord invite, installed/uninstalled server status, setup steps (key, model, channels, roles, funding, enable), helpful permission/provider errors, explicit destructive-action confirmations and save feedback. Preserve approved separate personal/server workspaces, dark/cream themes, searchable selectors and role picker. Test desktop/mobile, keyboard accessibility, OAuth callback, session expiry and tenant switching; no fake controls or paid feature placeholders.
+- [ ] M6.5: Documentation and operating policies — full AGPL text, corresponding source links, self-hosting Docker guide, production environment/secret inventory, privacy notice, terms, acceptable use, support/abuse and vulnerability reporting paths. Draft owner-reviewed policies describing Discord identity, optional memory (five exchanges/24h), metadata (30 days), deletion, provider data sharing, backups and BYOK charges. No unsupported privacy/security promises.
+- [ ] M6.6: Staging and deployment preparation — verify actual Vercel/Supabase settings and plan eligibility, choose approved Linux VPS or equivalent persistent bot host, configure non-root Docker image, health/readiness checks, restart policy, bounded resource/log use, HTTPS origin and OAuth callbacks. Use isolated staging Discord application/database where feasible; no production credentials in previews. Establish database backup/restore, stable encryption-key custody, cost alerts and documented rollback. Do not provision paid services, change DNS, or activate public mode without owner approval. Vercel Hobby is limited to personal/non-commercial use; if not eligible, propose approved paid plan or self-host dashboard on VPS.
+- [ ] M6.7: Controlled multi-guild beta and release verification — invite to at least two separate test guilds with multiple consenting users; test cross-tenant and payer isolation, permissions revoked during requests, duplicate/concurrent requests, quota ceilings, memory opt-in/reset/expiry, missing keys, provider failures, restart and deployment recovery, Discord disconnect/rate limits and privacy deletion. Exercise backup restore and emergency shutoff. Record evidence from actual build/CI and runtime, not just SQL. Retain restricted mode until acceptance.
+- [ ] M6.8: Public BYOK launch — owner signs off on security findings, hosting and policies, verifies actual Discord application/intent eligibility, approves public invite and release. Publish versioned release, source and self-host docs; enable public mode only after all launch gates pass. Monitor errors, quota pressure, storage/cleanup and host costs; preserve rollback and kill switch. Billing, DPT, additional providers and chromatic-funded inference remain disabled/deferred.
+- Acceptance: reproducible passing CI and release build; no unresolved critical/high launch-blocking security findings; verified multi-guild isolation and least-privilege invite; tested privacy controls, backups and rollback; owner-approved hosting/policies/public launch; DPT and billing disabled.
+
+#### Proposed launch sequence and approval gates
+1. Implement M6.1–M6.5 in source and additive migrations; preserve the existing working test configuration and avoid exposing secrets. Run automated checks and record unresolved blockers. Owner reviews policies and operational choices.
+2. Select hosting/domain and budget with owner. Prepare staging and deploy only approved resources. Keep test/allowlist mode and validate actual production-like environment. No paid service assumed.
+3. Run controlled multi-guild beta, collect actual results and fix regressions. Confirm Discord privileged intent eligibility and current hosting terms before opening invites.
+4. Obtain explicit launch approval, tag release, publish public invite, enable public mode. Keep the ability to return to allowlist mode without weakening database admission or deleting user data.
+
+#### Baseline inspection (2026-12-01)
+Owner responded positively to dashboard refresh after previously verifying M5. Latest dashboard commit f219b0c is present. CI run 46732628919 failed at checkout; typecheck, tests, build and audit were skipped. LICENSE and package-lock.json absent from current tree; README describes obsolete M2 restrictions. Bot still requires CHROMATIC_TEST_GUILD_ID and CHROMATIC_TEST_USER_ID and registers commands to one test guild. Docker and compose are minimal scaffolds. Existing foundation migration filename differs from remote history; previous database advisor warnings remain to investigate. These are M6 work items, not verified fixes.
 
 ### M7 — Community improvements
 - [ ] Additional providers, improved UX, optional media and knowledge integrations based on demand; all software features free.
@@ -175,3 +189,6 @@ M5 verification guide: docs/m5-verification.md. Personal cross-guild usage shows
 
 ## M5 owner acceptance and dashboard refresh
 Owner reported M5 works and has been verified on 2026-12-01; independent browser/CI logs for acceptance were not supplied. Owner approved MEE6-inspired layout mockup with official four-quadrant chromatic logo. The dashboard now uses separate personal and manageable-server workspaces, authenticated Discord avatars and server icons with fallbacks, searchable server dropdowns, navigation/search for real settings, responsive horizontal cards, and purple accents per mockup while retaining cream light mode. Personal and server settings/data are fetched only for their own workspace. Existing M4/M5 server actions, consent, quotas, credentials and authorization are retained. General/context/limits save together via one form; role, key and deletion actions remain independent. No placeholder notifications, modules, premium features or new infrastructure. No stored secret is exposed for viewing or copying. Owner-provided logo cropped to the square mark for display; matching existing SVG favicon retained. Dashboard refresh requires local build and browser smoke testing; M6 not started.
+
+## M6 planning record
+Detailed M6 plan prepared following owner feedback on the dashboard. Planning only: no code, schema, deployments, hosting purchases or public access changes made. Dashboard owner feedback is positive; full independent CI/browser evidence remains outstanding. Hosting choice, domain, launch policy text and public release require owner approval.
