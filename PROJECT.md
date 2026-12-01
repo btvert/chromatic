@@ -1,0 +1,122 @@
+# dsweet — PROJECT.md
+
+Status: planning | 2026-11-30 | Repository: btvert/dsweet (public)
+
+## Mission and working agreement
+
+dsweet is a fully open-source Discord AI bot and administration platform. Anyone may self-host it or invite the official hosted bot for free using their own provider API key (BYOK). All software functionality is free; future revenue comes from supplying inference resources, not withholding features. DPT is a separate future module, disabled at launch, and may also be fully open source. No billing or dsweet-funded inference at initial launch. Target a usable MVP as soon as possible, ideally tonight, but do not bypass security or deployment checks. Visual polish is secondary.
+
+AGPL-3.0 is the proposed license, pending owner confirmation before adding LICENSE. All source, including future billing and inference routing, may be public; production credentials, customer data and operational secrets must remain private. No paid infrastructure or monetization without owner approval.
+
+## Launch functionality
+
+- Invite the official Discord application using minimal permissions; support self-hosting with a separate application token.
+- Discord OAuth dashboard: list manageable servers, verify server installation and current Manage Guild/administrator permission server-side on every configuration change.
+- Server administrators configure provider API key, model, custom message prefix, allowed channels/roles, role-based request limits, cooldowns, input/output token limits, context length, system instructions and optional conversation memory.
+- Members can configure a personal API key privately; personal credentials belong exclusively to that Discord user. Never accept keys in public messages or expose them in responses/logs.
+- Slash commands and bot mentions provide alternatives to custom prefixes; prefix mode requires Message Content intent and any necessary Discord approval. Ignore bots/webhooks and avoid mention loops.
+- OpenAI provider first; adapter interface for future providers. No dependency on ChatGPT consumer subscriptions.
+- Usage accounting and basic analytics are free. Record token counts, model, latency, funding source and status; do not retain prompt content by default. Bound history, provide deletion controls and document privacy behavior.
+- No payment flow, managed inference, DPT, image generation or knowledge base required for MVP. Future software features remain free when users supply required resources.
+
+## Inference routing and permissions
+
+Every invocation passes guild/channel/role authorization, per-user and per-guild limits, input/context/output bounds, concurrency and credential validation before calling a provider. Personal key and server key are distinct funding sources; select explicitly or use a documented administrator-approved default. Never silently fall back to another payer's key. Future subscription entitlement is tied to the requesting Discord user, not the server; a subscriber cannot sponsor an entire server implicitly. Server administrators retain authority to prohibit bot use regardless of funding source.
+
+Use deterministic role policy: deny rules override allows; where multiple permitted roles specify limits, use the most restrictive applicable limit unless an explicitly configured policy says otherwise. Reserve quota atomically before provider calls; reconcile actual usage and release reservations on failure. Use bounded queues, timeouts, limited retries and duplicate-request protection. Fail closed when authorization or quota state is unavailable. Global hosting safety limits apply to every tier, including BYOK.
+
+## Future subscription reference (not launch commitments)
+
+| Feature | BYOK | Basic | Plus | Max |
+| --- | --- | --- | --- | --- |
+| Monthly price | Free | $4.99 | $9.99 | $19.99 |
+| All software features | Yes | Yes | Yes | Yes |
+| Hosted bot | Yes | Yes | Yes | Yes |
+| dsweet-funded inference | No | Yes | Yes | Yes |
+| Priority inference allowance | N/A | Small | Medium | Large |
+| Relaxed inference | N/A | No | Yes | Yes |
+| Advanced models | Own key | Limited | Included with allowance | Higher allowance |
+| Concurrent requests | Configurable* | 1 | 2 | 4 |
+| Additional inference credits | N/A | Available | Available | Available |
+| Open-source access | Yes | Yes | Yes | Yes |
+
+*All access subject to infrastructure, fair-use, security and abuse-prevention limits. Prices and allowances are illustrative; owner approved the table as a reference, not a commercial commitment. Subscriptions are individual, portable across participating servers where permitted. Never distribute dsweet's upstream provider keys; route authorized requests through the gateway. All software features remain free, with model access and throughput reflecting funded resources only.
+
+Midjourney-inspired priority/relaxed approach: priority uses measured allowances; relaxed uses lower-priority, lower-cost capacity and may queue or throttle. Delaying a third-party API call alone does not reduce its token cost. Do not promise unlimited inference until economics and capacity are validated. Consider self-hosted or rented GPU capacity later, not at launch. Model-specific budgets, hard aggregate spending ceilings, atomic reservations, concurrency limits, emergency shutoff, transparent fair-use terms and cost monitoring are mandatory before paid launch. Analyze privacy-conscious BYOK usage, provider prices, payment fees, free hosting overhead and heavy-user scenarios before selecting prices. No automatic charges or paid fallback.
+
+## Proposed technical architecture
+
+TypeScript monorepo using Node.js, discord.js, Next.js dashboard, Supabase PostgreSQL, Discord OAuth, provider SDKs, Docker for bot hosting on a small Linux VPS. Dashboard hosting may use Vercel only under applicable plan terms; verify commercial eligibility. Stripe deferred. Target low recurring hosting expense (illustrative $4–6/month for bot VPS; other free tiers subject to eligibility and quotas). No services provisioned yet.
+
+    apps/bot
+    apps/dashboard
+    packages/database
+    packages/providers
+    packages/permissions
+    packages/rate-limits
+    packages/encryption
+    packages/dpt
+    supabase/migrations
+    docs/
+    tests/
+    PROJECT.md
+    README.md
+    LICENSE
+    .env.example
+    compose.yaml
+
+Separate Discord event handling, policy engine, credential vault, inference router, provider adapters, usage accounting and future DPT. Keep provider and billing interfaces independent of Discord transport. DPT must be optional and disabled by default; no payment credentials or funded routes in launch runtime. Pin dependencies and commit lockfiles. Document local and production setup.
+
+## Security and privacy
+
+Encrypt provider keys at rest with authenticated encryption (AES-256-GCM proposed), unique nonces and versioned server-held encryption keys; support rotation and deletion. Never expose plaintext credentials to dashboard clients, database public APIs, logs or Git. Use least-privilege database roles, RLS/tenant isolation where appropriate, server-only service credentials, parameterized queries and server-side authorization. Verify Discord OAuth state, secure sessions, CSRF protections and guild ownership/permissions; revoke access when roles change. Validate inputs, avoid arbitrary provider URLs/SSRF, cap request sizes and response chunks, suppress unintended Discord mentions, redact logs, and implement provider error handling. No cross-guild or cross-user conversation leakage. Document provider data sharing, privacy policy, abuse reporting, retention and deletion. Add automated secret scanning, dependency audits and authorization/rate-limit tests. Public source does not imply public production data.
+
+## Roadmap
+
+All milestones initially pending. M1–M6 are launch scope; M7–M8 post-launch.
+
+### M1 — Foundation
+- [ ] Establish workspace, pinned dependencies, TypeScript configuration, environment validation, CI, README and owner-approved open-source license.
+- [ ] Design database migrations for guild settings, encrypted credentials, role policies, user settings, usage and quota reservations; prepare local setup.
+- Acceptance: clean install/build/test; no secrets committed; reproducible local setup.
+
+### M2 — Discord bot and provider integration
+- [ ] Create Discord application setup guide, invitation, slash commands, mention handling and prefix event support.
+- [ ] Implement provider adapter, inference routing and basic safe response formatting.
+- Acceptance: local bot responds using a test BYOK credential; unauthorized or missing credentials fail safely.
+
+### M3 — Dashboard and identity
+- [ ] Discord OAuth, secure sessions, server selection and live permission checks.
+- [ ] Guild and personal key management, encrypted storage, model/settings configuration.
+- Acceptance: authorized admins configure only their own guilds; members manage only their own keys; secrets never returned to browser.
+
+### M4 — Permissions and rate limits
+- [ ] Role/channel restrictions, custom prefixes, cooldowns, quotas, token and concurrency limits, atomic reservation and reconciliation.
+- Acceptance: overlapping roles, concurrent requests, denied channels and revoked permissions tested; no unauthorized inference.
+
+### M5 — Context and usage
+- [ ] Bounded isolated conversation context, reset/delete controls, usage accounting and basic analytics.
+- [ ] Explicit funding-source selection, provider errors, timeouts and safe retries.
+- Acceptance: no cross-tenant context leakage; usage recorded without plaintext secrets; limits hold under concurrent load.
+
+### M6 — Security, deployment and public launch
+- [ ] Security review, tests, dependency audit, privacy/terms and self-hosting documentation.
+- [ ] Deploy bot/dashboard with approved hosting, database migrations, HTTPS, monitoring, backups and rollback; configure Discord intents and OAuth redirects.
+- [ ] Test invite, configuration, prompting, permissions, rate limits, deletion and restart persistence end to end.
+- Acceptance: owner approves public BYOK launch; no critical unresolved security issues; DPT and billing disabled.
+
+### M7 — Community improvements
+- [ ] Additional providers, improved UX, optional media and knowledge integrations based on demand; all software features free.
+- [ ] Review operational costs and anonymized usage patterns.
+
+### M8 — DPT and managed inference (deferred)
+- [ ] Validate economics, provider terms, subscription tiers and fair-use policy; obtain owner approval.
+- [ ] Implement optional DPT module, individual entitlements, gateway, priority/relaxed routing, billing and credits, idempotent webhooks, refunds and reconciliation.
+- [ ] Test hard spending limits, entitlement revocation, abuse, queue fairness and emergency shutoff before enabling paid inference.
+- Acceptance: no shared upstream keys, no unbounded liability, all source remains public, and BYOK continues independently.
+
+## Decisions and open questions
+
+Confirmed: fully open-source product; free hosted BYOK and software features; individual future subscriptions; reference pricing table above; DPT deferred and separate; launch speed over polish, not security. Proposed pending confirmation: AGPL-3.0, stack, role conflict policy, hosting provider, initial default model and exact retention periods. Provider/Discord terms, actual costs and runtime compatibility require verification. No implementation or deployment has occurred in this planning commit.
+
+Update this file with each milestone, actual test evidence, decisions, blockers and next steps. Never claim tests or deployment passed without evidence.
