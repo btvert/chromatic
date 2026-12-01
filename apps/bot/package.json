@@ -1,5 +1,5 @@
 {
-  "name": "@dsweet/bot",
+  "name": "@chromatic/bot",
   "private": true,
   "type": "module",
   "scripts": {
