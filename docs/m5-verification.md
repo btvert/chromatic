@@ -25,3 +25,5 @@ Run bot and dashboard in separate terminals. Use the existing test guild/user. S
 9. For SQL regressions, run tests/m5.sql as postgres in the SQL editor on a quiet test project (fixtures rollback). Never use real secrets or transcripts in tests.
 
 Cleanup runs each minute while the bot is online; expired rows are excluded from reads even if bot is offline. Metadata retention is 30 days, subject to bounded physical cleanup and backups. Provider storage is requested off; provider retention policies may differ. Public bot replies remain public. The M4 test-user restriction is unchanged. M6 should resolve the prior advisor warning, verify backups/retention and full security/production readiness.
+
+If personal opt-in reports memory is unavailable, first select the test server under Manage servers, enable **Allow members to opt in to memory** under Context and funding, and click **Save server settings**. Then opt in under Personal account. Guild memory remains disabled by default. The dashboard displays a normal status message rather than throwing an error for a disabled guild.
