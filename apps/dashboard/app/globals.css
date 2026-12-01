@@ -21,3 +21,34 @@ input[type=checkbox]{accent-color:var(--button)}
 .switch-track{width:30px;height:17px;border-radius:20px;background:var(--border);position:relative;display:inline-block}.switch-track:after{content:'';position:absolute;top:3px;left:3px;width:11px;height:11px;background:var(--muted);border-radius:50%;transition:transform .15s}.theme-switch[aria-checked=true] .switch-track:after{transform:translateX(13px);background:var(--text)}
 @media(max-width:520px){main{padding:0 16px 32px}.site-header{padding:14px 16px}section{padding:16px}}
 @media(prefers-reduced-motion:reduce){.switch-track:after{transition:none}}
+
+/* Role policy picker uses the existing dark/cream theme tokens. */
+.role-policies{display:grid;gap:12px}
+.role-picker{position:relative;min-width:0}
+.role-picker-trigger{width:100%;display:flex;align-items:center;gap:10px;text-align:left;background:var(--bg);color:var(--text);border:1px solid var(--border);padding:14px;min-height:52px}
+.role-picker-trigger:hover:not(:disabled){background:var(--hover);opacity:1}
+.role-picker-trigger:disabled{cursor:default;opacity:.65}
+.role-picker-plus{display:inline-grid;place-items:center;border:1px solid var(--muted);color:var(--muted);width:20px;height:20px;flex-shrink:0;border-radius:50%;font-size:16px;line-height:1}
+.role-picker-count{margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap}
+.role-picker-menu{position:absolute;z-index:5;top:calc(100% + 6px);left:0;right:0;padding:10px;background:var(--panel);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px #0003}
+.role-picker-menu>input{width:100%;margin-bottom:8px}
+.role-picker-options{max-height:240px;overflow:auto;display:grid;gap:2px}
+.role-picker-option{display:flex;justify-content:space-between;gap:12px;text-align:left;color:var(--text);background:transparent;border:0;overflow-wrap:anywhere}
+.role-picker-option:hover{background:var(--hover);opacity:1}
+.role-picker-option span:last-child{color:var(--muted)}
+.role-picker-options p{margin:8px}
+.role-policy-list{display:grid;gap:10px}
+.role-policy-card{border:1px solid var(--border);border-radius:8px;padding:14px;background:var(--bg);min-width:0}
+.role-policy-heading{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+.role-policy-draft{color:var(--muted);font-size:12px}
+.role-policy-form{display:grid;grid-template-columns:minmax(100px,1fr) minmax(140px,1.4fr) auto;gap:12px;align-items:end;margin:10px 0 0}
+.role-policy-form label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
+.role-policy-form input,.role-policy-form select{width:100%;min-width:0;font-size:14px}
+.role-policy-actions{display:flex;gap:6px;flex-wrap:wrap}
+.role-policy-actions button{font-size:13px}
+.role-policy-secondary{background:transparent;color:var(--text);border:1px solid var(--border)}
+.role-policy-actions button:disabled,.role-policy-form input:disabled{opacity:.5;cursor:default}
+.role-policy-empty,.role-policy-error{margin:0;font-size:13px}
+.role-policy-error{margin-top:8px}
+@media(max-width:680px){.role-policy-form{grid-template-columns:1fr 1fr}.role-policy-actions{grid-column:1/-1}}
+@media(max-width:400px){.role-policy-form{grid-template-columns:1fr}.role-picker-trigger{flex-wrap:wrap}}
