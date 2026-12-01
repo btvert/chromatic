@@ -31,4 +31,4 @@ export async function db<T>(table:string,params:Record<string,string>,method='GE
 export async function credential(scope:'user'|'guild',id:string,value:string|null){const field=scope+'_id';if(value===null){await db('credentials',{[field]:'eq.'+id,provider:'eq.openai'},'DELETE');return;}if(!/^sk-[\x21-\x7e]{10,500}$/.test(value))throw new Error('Invalid API key');const e=seal(value,Buffer.from(env('CREDENTIAL_KEY_V1'),'base64'),scope+':'+id);const hex=(s:string)=>'\\x'+Buffer.from(s,'base64').toString('hex');await db('credentials',{on_conflict:field+',provider'},'POST',{[field]:id,provider:'openai',key_version:1,nonce:hex(e.nonce),tag:hex(e.tag),ciphertext:hex(e.ciphertext)});}
 
 export type Role={id:string;name:string;managed:boolean};
-export async function roles(id:string){await authorize(id);return discord<Role[]>('/guilds/'+id+'/roles',true);}
+export async function roles(id:string,verifiedGuilds?:Guild[]){if(verifiedGuilds){if(!/^\d{1,20}$/.test(id)||!verifiedGuilds.some(g=>g.id===id&&manageable(g)))throw new Error('Forbidden');}else await authorize(id);return discord<Role[]>('/guilds/'+id+'/roles',true);}

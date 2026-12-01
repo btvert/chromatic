@@ -1,6 +1,6 @@
 # chromatic — PROJECT.md
 
-Status: M3 owner-verified; M4 implementation pending verification | 2026-12-01 | Repository: btvert/chromatic (public)
+Status: M3 owner-verified; M4 implemented and database-verified; runtime verification pending | 2026-12-01 | Repository: btvert/chromatic (public)
 
 ## Mission and working agreement
 
@@ -73,7 +73,7 @@ Encrypt provider keys at rest with authenticated encryption (AES-256-GCM propose
 
 ## Roadmap
 
-M3 accepted by owner; M4 implementation in review. M1–M6 are launch scope; M7–M8 post-launch.
+M3 accepted by owner; M4 implemented, pending runtime verification and owner acceptance. M1–M6 are launch scope; M7–M8 post-launch.
 
 ### M1 — Foundation
 - [ ] Establish workspace, pinned dependencies, TypeScript configuration, environment validation, CI, README and owner-approved open-source license.
@@ -91,13 +91,13 @@ M3 accepted by owner; M4 implementation in review. M1–M6 are launch scope; M7�
 - Acceptance: authorized admins configure only their own guilds; members manage only their own keys; secrets never returned to browser.
 
 ### M4 — Permissions and rate limits
-- [ ] M4.1: Review schema; implement atomic quota reservation and reconciliation functions with restricted execution.
-- [ ] M4.2: Deterministic role/channel authorization; deny overrides allow and most restrictive applicable limit wins.
-- [ ] M4.3: Per-user, role and guild limits.
-- [ ] M4.4: Cooldowns, concurrency leases and duplicate-request protection.
-- [ ] M4.5: Input/output token bounds and global safety ceilings.
-- [ ] M4.6: Dashboard policy configuration with live administrator checks.
-- [ ] M4.7: Integrate all invocation paths; reconcile actual usage and failures without payer fallback.
+- [x] M4.1: Review schema; implement atomic quota reservation and reconciliation functions with restricted execution.
+- [x] M4.2: Deterministic role/channel authorization; deny overrides allow and most restrictive applicable limit wins.
+- [x] M4.3: Per-user, role and guild limits.
+- [x] M4.4: Cooldowns, concurrency leases and duplicate-request protection.
+- [x] M4.5: Input/output token bounds and global safety ceilings.
+- [x] M4.6: Dashboard policy configuration with live administrator checks.
+- [x] M4.7: Integrate all invocation paths; reconcile actual usage and failures without payer fallback.
 - [ ] M4.8: Test concurrent reservations, revoked permissions, denied channels, overlapping roles and failure recovery.
 - Acceptance: overlapping roles, concurrent requests, denied channels and revoked permissions tested; no unauthorized inference.
 
@@ -146,4 +146,4 @@ Atomic service-role-only admission and reconciliation RPCs; a single short advis
 
 Provisional preview defaults: 6 member requests/min, 30 guild requests/min, 2 guild concurrent requests, 50k member and 250k guild tokens per rolling 24 hours. Global ceilings: 240 requests/min, 16 concurrent, 2M reserved/charged tokens per rolling 24 hours, 1 active request per user globally. Input budget uses UTF-8 byte count including system instructions plus 128 tokens conservative framing allowance; output cap 1024, context cap 8192. Cooldown 2–300 seconds (default 10). Duplicate request IDs retained in ledger; failed attempts count toward request/cooldown windows. 90-second leases recover concurrency after crashes; unknown provider outcomes remain conservatively charged, pre-dispatch failures release token budget, successful requests record actual provider tokens. No retries or payer fallback. Usage ledger contains metadata only. No new paid services. Limits provisional pending owner review; full retention/cleanup policy deferred to M5/M6.
  
-Verification pending: migration application, SQL assertions, parallel-session contention, local typecheck/build/test, dashboard/Discord smoke test. Do not remove test restrictions or mark M4 accepted until verified.
+Verification (2026-12-01): migration applied to chromatic, remote migration version 20261201184811; rollback-only SQL assertions passed for role/channel denial, overlap, duplicate protection, cooldown, limits, usage reconciliation, revocation, pre-dispatch release, uncertain provider failure and expired lease recovery. RPC grants verified service_role-only. Two concurrent SQL tool requests with a one-slot guild admitted exactly one request; synthetic fixture removed and absence verified. No performance advisor warnings; security advisor INFO for six intentionally service-only RLS tables and pre-existing rls_auto_enable EXECUTE warnings (review in M6; no new M4 RPC warnings). GitHub CI run 46718960704 failed during checkout: remote ref not found; typecheck/build/test did not run. Local clone unavailable due to network/DNS in execution environment. Full runtime verification still required: local typecheck/build/test, dashboard/Discord smoke test, Discord permission revocation and broader multi-process load tests. Do not remove test restrictions or mark M4 accepted until verified. M4 migration filename matches remote history; foundation filename still differs from its existing remote version and should be reconciled before CLI db push.
