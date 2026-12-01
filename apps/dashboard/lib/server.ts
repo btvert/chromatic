@@ -1,6 +1,7 @@
 import {cookies} from 'next/headers';
 import {createCipheriv,createDecipheriv,randomBytes,timingSafeEqual} from 'node:crypto';
-import {seal} from '../../../packages/encryption/index';
+import {validateCredential,type ProviderId,type ProviderCredential} from '../../../packages/providers/catalog';
+import {seal,open} from '../../../packages/encryption/index';
 export function env(n:string){const v=process.env[n];if(!v)throw new Error('Missing configuration: '+n);return v;}
 export function origin(){const u=new URL(env('DASHBOARD_URL'));if(u.protocol!=='https:'&&!(u.protocol==='http:'&&u.hostname==='localhost'))throw new Error('Invalid origin');return u.origin;}
 const opts=()=>({httpOnly:true,secure:origin().startsWith('https:'),sameSite:'lax' as const,path:'/'});
@@ -8,7 +9,7 @@ function sessionKey(){const k=Buffer.from(env('DASHBOARD_SESSION_KEY'),'base64')
 export async function begin(){const state=randomBytes(32).toString('hex');(await cookies()).set('chromatic_state',state,{...opts(),maxAge:600});return state;}
 export async function consume(state:string){const c=await cookies();const expected=c.get('chromatic_state')?.value;c.delete('chromatic_state');if(!expected||state.length!==expected.length||!timingSafeEqual(Buffer.from(state),Buffer.from(expected)))throw new Error('Invalid state');}
 export async function login(token:string,expires:number){const n=randomBytes(12),cipher=createCipheriv('aes-256-gcm',sessionKey(),n);const body=Buffer.concat([cipher.update(JSON.stringify({token,exp:Date.now()+Math.min(expires,3600)*1000})),cipher.final()]);(await cookies()).set('chromatic_session',Buffer.concat([n,cipher.getAuthTag(),body]).toString('base64url'),{...opts(),maxAge:Math.min(expires,3600)});}
-export async function logout(){(await cookies()).delete('chromatic_session');}
+export async function logout(){try{const access=await token();await fetch('https://discord.com/api/v10/oauth2/token/revoke',{method:'POST',body:new URLSearchParams({client_id:env('DISCORD_CLIENT_ID'),client_secret:env('DISCORD_CLIENT_SECRET'),token:access,token_type_hint:'access_token'}),signal:AbortSignal.timeout(5000)});}catch{}finally{(await cookies()).delete('chromatic_session');}}
 export async function token(){try{const raw=Buffer.from((await cookies()).get('chromatic_session')?.value??'','base64url');const d=createDecipheriv('aes-256-gcm',sessionKey(),raw.subarray(0,12));d.setAuthTag(raw.subarray(12,28));const s=JSON.parse(Buffer.concat([d.update(raw.subarray(28)),d.final()]).toString());if(typeof s.token==='string'&&s.exp>Date.now())return s.token as string;}catch{}throw new Error('Login required');}
 export async function discord<T>(path:string,bot=false):Promise<T>{
  const authorization=bot?'Bot '+env('DISCORD_BOT_TOKEN'):'Bearer '+await token();
@@ -28,9 +29,23 @@ export async function guilds(){return (await discord<Guild[]>('/users/@me/guilds
 export async function authorize(id:string){if(!/^\d{1,20}$/.test(id)||!(await guilds()).some(g=>g.id===id))throw new Error('Forbidden');await discord('/guilds/'+id,true);}
 export async function channels(id:string,verifiedGuilds?:Guild[]){if(verifiedGuilds){if(!/^\d{1,20}$/.test(id)||!verifiedGuilds.some(g=>g.id===id&&manageable(g)))throw new Error('Forbidden');await discord('/guilds/'+id,true);}else await authorize(id);return (await discord<Channel[]>('/guilds/'+id+'/channels',true)).filter(c=>[0,5].includes(c.type));}
 export async function db<T>(table:string,params:Record<string,string>,method='GET',body?:unknown):Promise<T>{const u=new URL('/rest/v1/'+table,env('SUPABASE_URL'));for(const [k,v] of Object.entries(params))u.searchParams.set(k,v);const r=await fetch(u,{method,headers:{apikey:env('SUPABASE_SECRET_KEY'),'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error('Database unavailable');return (method==='GET'?await r.json():undefined) as T;}
-export async function credential(scope:'user'|'guild',id:string,value:string|null){const field=scope+'_id';if(value===null){await db('credentials',{[field]:'eq.'+id,provider:'eq.openai'},'DELETE');return;}if(!/^sk-[\x21-\x7e]{10,500}$/.test(value))throw new Error('Invalid API key');const e=seal(value,Buffer.from(env('CREDENTIAL_KEY_V1'),'base64'),scope+':'+id);const hex=(s:string)=>'\\x'+Buffer.from(s,'base64').toString('hex');await db('credentials',{on_conflict:field+',provider'},'POST',{[field]:id,provider:'openai',key_version:1,nonce:hex(e.nonce),tag:hex(e.tag),ciphertext:hex(e.ciphertext)});}
+const credentialScope=(scope:'user'|'guild',id:string,p:ProviderId)=>scope+':'+id+(p==='openai'?'':':'+p+':v1');
+export async function credential(scope:'user'|'guild',id:string,value:string|null,p:ProviderId='openai',workspaceId?:string){
+ const field=scope+'_id';if(value===null){await db('credentials',{[field]:'eq.'+id,provider:'eq.'+p},'DELETE');return;}
+ const c=validateCredential(p,{apiKey:value,workspaceId});
+ const e=seal(p==='openai'?c.apiKey:JSON.stringify(c),Buffer.from(env('CREDENTIAL_KEY_V1'),'base64'),credentialScope(scope,id,p));
+ const hex=(s:string)=>'\\x'+Buffer.from(s,'base64').toString('hex');
+ await db('credentials',{on_conflict:field+',provider'},'POST',{[field]:id,provider:p,key_version:1,nonce:hex(e.nonce),tag:hex(e.tag),ciphertext:hex(e.ciphertext)});
+}
+export async function readCredential(scope:'user'|'guild',id:string,p:ProviderId):Promise<ProviderCredential>{
+ const rows=await db<{key_version:number;nonce:string;tag:string;ciphertext:string}[]>('credentials',{[scope+'_id']:'eq.'+id,provider:'eq.'+p,select:'key_version,nonce,tag,ciphertext'});
+ if(rows.length!==1||rows[0].key_version!==1)throw new Error('Credential unavailable');
+ const row=rows[0],decode=(v:string)=>Buffer.from(v.slice(2),'hex').toString('base64');
+ const value=open({version:1,nonce:decode(row.nonce),tag:decode(row.tag),ciphertext:decode(row.ciphertext)},Buffer.from(env('CREDENTIAL_KEY_V1'),'base64'),credentialScope(scope,id,p));
+ return validateCredential(p,p==='openai'?{apiKey:value}:JSON.parse(value));
+}
 
 export type Role={id:string;name:string;managed:boolean};
 export async function roles(id:string,verifiedGuilds?:Guild[]){if(verifiedGuilds){if(!/^\d{1,20}$/.test(id)||!verifiedGuilds.some(g=>g.id===id&&manageable(g)))throw new Error('Forbidden');}else await authorize(id);return discord<Role[]>('/guilds/'+id+'/roles',true);}
 
-export async function rpc<T>(name:'m5_memory'|'m5_clear_guild'|'m5_settings'|'m5_usage',body:Record<string,unknown>):Promise<T>{const r=await fetch(new URL('/rest/v1/rpc/'+name,env('SUPABASE_URL')),{method:'POST',headers:{apikey:env('SUPABASE_SECRET_KEY'),'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error('Database unavailable');return r.json() as Promise<T>;}
+export async function rpc<T>(name:'m5_memory'|'m5_clear_guild'|'m6_settings'|'m6_usage'|'m6_delete_account',body:Record<string,unknown>):Promise<T>{const r=await fetch(new URL('/rest/v1/rpc/'+name,env('SUPABASE_URL')),{method:'POST',headers:{apikey:env('SUPABASE_SECRET_KEY'),'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error('Database unavailable');return r.json() as Promise<T>;}
