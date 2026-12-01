@@ -1,5 +1,5 @@
 import type {ReactNode} from 'react';
-import {me,manageable,channels,db,roles,rpc,discord,type Guild} from '../lib/server';
+import {me,manageable,channels,db,roles,rpc,memberships as listMemberships,type Guild} from '../lib/server';
 import {personal,server} from './actions';
 import RolePolicies from './role-policies';
 import MemoryControls from './memory-controls';
@@ -22,7 +22,7 @@ function Hero(){return <div className="overview-banner"><div className="banner-b
 export default async function Home({searchParams}:{searchParams:Promise<{guild?:string;error?:string;days?:string}>}){
  const q=await searchParams;const u=await me().catch(()=>null);
  if(!u)return <div className="login-screen"><header><Brand/><Theme/></header><main><Hero/><Card title="Welcome to chromatic" icon="user" description="Open-source Discord AI. Bring your own key.">{q.error&&<p role="alert">Login failed. Try again.</p>}<a className="primary-link" href="/auth/login">Sign in with Discord</a></Card></main></div>;
- const memberships=await discord<Guild[]>('/users/@me/guilds?limit=200');const gs=memberships.filter(manageable);
+ const memberships=await listMemberships();const gs=memberships.filter(manageable);
  const choices=gs.map(({id,name,icon})=>({id,name,icon}));const selected=gs.find(g=>g.id===q.guild);const days=q.days==='7'?7:q.days==='30'?30:1;
  if(q.guild&&!selected)return <Shell user={u} servers={choices}><Card title="Server unavailable" icon="shield" description="You no longer have permission to manage this server, or it could not be found."><a href="/">Return to personal account</a></Card></Shell>;
  if(!selected){

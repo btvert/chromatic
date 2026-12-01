@@ -1,5 +1,5 @@
 'use server';
-import {authorize,channels,credential,db,me,logout,roles,rpc,discord,readCredential} from '../lib/server';
+import {authorize,channels,credential,db,me,logout,roles,rpc,memberships,readCredential} from '../lib/server';
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
 import {integerField} from '../../../packages/rate-limits/index';
@@ -17,7 +17,7 @@ export async function saveMemory(_previous:{ok:boolean;message:string},f:FormDat
  if((guild&&!/^\d{1,20}$/.test(guild))||(!guild&&mode!=='clear'))return {ok:false,message:'Select a server first.'};
  try{
   const u=await me();
-  if(mode==='on'&&!(await discord<{id:string}[]>('/users/@me/guilds?limit=200')).some(g=>g.id===guild))return {ok:false,message:'You must be a member of this server to opt in.'};
+  if(mode==='on'&&!(await memberships()).some(g=>g.id===guild))return {ok:false,message:'You must be a member of this server to opt in.'};
   const ok=await rpc<boolean>('m5_memory',{p_user:u.id,p_guild:guild||null,p_channel:null,p_action:mode});
   if(!ok)return {ok:false,message:'Memory is disabled or unavailable on this server. Ask an administrator to enable “Allow members to opt in to memory” in Manage servers and save server settings, then try again.'};
   revalidatePath('/');
@@ -49,7 +49,7 @@ export async function providerAction(_prev:{ok:boolean;message:string;models?:st
 export async function deleteAccount(_prev:{ok:boolean;message:string},f:FormData):Promise<{ok:boolean;message:string}>{
  if(f.get('confirm')!=='DELETE')return {ok:false,message:'Type DELETE to confirm.'};
  try{const u=await me();await rpc('m6_delete_account',{p_user:u.id});}catch{return {ok:false,message:'Unable to delete account data.'};}
- await logout();redirect('/');
+ await logout().catch(()=>{});redirect('/');
 }
 export async function saveServerSettings(_prev:{ok:boolean;message:string},f:FormData):Promise<{ok:boolean;message:string}>{
  try{if(f.get('action')!=='settings')throw new Error('Invalid action');await server(f);return {ok:true,message:'Server settings saved.'};}catch{return {ok:false,message:'Unable to save settings. Check model, funding, limits and server access.'};}

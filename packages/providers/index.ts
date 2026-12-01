@@ -5,7 +5,7 @@ export class ProviderError extends Error{readonly code:ProviderCode;constructor(
 export interface Provider { infer(key:string,model:string,prompt:string,instructions:string,maxTokens:number,history?:ChatMessage[]):Promise<InferenceResult> }
 export const openai:Provider={async infer(key,model,prompt,instructions,maxTokens,history=[]){
  let response:Response;
- try{response=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,messages:[{role:'system',content:instructions},...history,{role:'user',content:prompt}],max_completion_tokens:maxTokens,store:false}),signal:AbortSignal.timeout(30000)});}catch(e){throw new ProviderError(e instanceof Error&&['TimeoutError','AbortError'].includes(e.name)?'timeout':'provider');}
+ try{response=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,messages:[{role:'system',content:instructions},...history,{role:'user',content:prompt}],max_completion_tokens:maxTokens,store:false}),redirect:'error',signal:AbortSignal.timeout(30000)});}catch(e){throw new ProviderError(e instanceof Error&&['TimeoutError','AbortError'].includes(e.name)?'timeout':'provider');}
  if(!response.ok){
  const body=await response.json().catch(()=>null) as {error?:{code?:unknown}}|null;const code=body?.error?.code;
  throw new ProviderError(code==='insufficient_quota'||code==='billing_hard_limit_reached'?'balance':response.status===401||code==='invalid_api_key'?'key':response.status===429?'throttle':code==='model_not_found'||code==='unsupported_parameter'||response.status===404?'model':'provider');
