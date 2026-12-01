@@ -6,7 +6,7 @@ import {openai} from '../../../packages/providers/index.ts';
 import {Database} from './db.ts';
 import {allowed,chunks,funding} from './policy.ts';
 const envPath=fileURLToPath(new URL('../../../.env',import.meta.url));if(existsSync(envPath))process.loadEnvFile(envPath);
-const token=requireEnv('DISCORD_BOT_TOKEN'), app=requireEnv('DISCORD_CLIENT_ID'), guild=requireEnv('DSWEET_TEST_GUILD_ID'), tester=requireEnv('DSWEET_TEST_USER_ID');
+const token=requireEnv('DISCORD_BOT_TOKEN'), app=requireEnv('DISCORD_CLIENT_ID'), guild=requireEnv('CHROMATIC_TEST_GUILD_ID'), tester=requireEnv('CHROMATIC_TEST_USER_ID');
 const secret=requireEnv('SUPABASE_SECRET_KEY'),url=requireEnv('SUPABASE_URL'),key=Buffer.from(requireEnv('CREDENTIAL_KEY_V1'),'base64');
 if(!secret.startsWith('sb_secret_')||key.length!==32||!/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(url))throw new Error('Invalid server configuration');
 const db=new Database(url,secret,key);
@@ -17,7 +17,7 @@ let busy=false,last=0;
 function failure(stage:string,error:unknown){
  const e=error as {code?:unknown;status?:unknown;name?:unknown}|null;
  const name=e?.name;
- console.error('dsweet failure',{stage,name:typeof name==='string'&&['Error','TypeError','TimeoutError','AbortError','DiscordAPIError'].includes(name)?name:'other',code:typeof e?.code==='number'?e.code:undefined,status:typeof e?.status==='number'?e.status:undefined});
+ console.error('chromatic failure',{stage,name:typeof name==='string'&&['Error','TypeError','TimeoutError','AbortError','DiscordAPIError'].includes(name)?name:'other',code:typeof e?.code==='number'?e.code:undefined,status:typeof e?.status==='number'?e.status:undefined});
 }
 async function settings(){return (await db.rows<Settings>('guild_settings',{guild_id:guild}))[0];}
 async function infer(user:string,channel:string,roles:string[],prompt:string,source:string|null){
@@ -40,7 +40,7 @@ async function infer(user:string,channel:string,roles:string[],prompt:string,sou
  last=Date.now();return await openai.infer(credential,s.model,prompt,s.system_instructions,Math.min(1024,s.output_limit));
  }catch(error){failure(stage,error);throw error;}finally{busy=false;console.info('Inference attempt finished',{durationMs:Date.now()-started});}
 }
-const command=new SlashCommandBuilder().setName('ask').setDescription('Ask dsweet').addStringOption(o=>o.setName('prompt').setDescription('Your question').setRequired(true).setMaxLength(4000)).addStringOption(o=>o.setName('funding').setDescription('Choose whose API key to use').addChoices({name:'Personal',value:'personal'},{name:'Server',value:'guild'}));
+const command=new SlashCommandBuilder().setName('ask').setDescription('Ask chromatic').addStringOption(o=>o.setName('prompt').setDescription('Your question').setRequired(true).setMaxLength(4000)).addStringOption(o=>o.setName('funding').setDescription('Choose whose API key to use').addChoices({name:'Personal',value:'personal'},{name:'Server',value:'guild'}));
 client.on('interactionCreate',async i=>{
  if(!i.isChatInputCommand()||i.commandName!=='ask'||i.guildId!==guild)return;
  let stage='interaction defer/member lookup';const started=Date.now();
@@ -51,7 +51,7 @@ client.on('messageCreate',async m=>{
  let stage='message settings';const started=Date.now();
  try{const s=await settings();if(!s?.enabled)return;const mention=new RegExp('^<@!?'+client.user!.id+'>');const match=m.content.match(mention);if(!match&&!m.content.startsWith(s.prefix))return;const prompt=m.content.slice(match?match[0].length:s.prefix.length).trim();stage='member lookup';const member=await m.guild!.members.fetch({user:m.author.id,force:true});stage='inference';const answer=await infer(m.author.id,m.channelId,[...member.roles.cache.keys()],prompt,null);stage='Discord delivery';for(const part of chunks(answer))await m.reply({content:part,allowedMentions:mentions});console.info('Discord response delivered',{durationMs:Date.now()-started});}catch(error){failure(stage,error);await m.reply({content:'Request unavailable. Check configuration, permissions or cooldown.',allowedMentions:mentions}).catch(()=>{});}
 });
-client.once('clientReady',()=>console.log('dsweet test bot online'));
+client.once('clientReady',()=>console.log('chromatic test bot online'));
 client.on('error',()=>console.error('Discord client error'));
 async function start(){await new REST({version:'10'}).setToken(token).put(Routes.applicationGuildCommands(app,guild),{body:[command.toJSON()]});await client.login(token);}
 start().catch(error=>{failure('startup command registration/login',error);process.exitCode=1;client.destroy();});
