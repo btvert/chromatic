@@ -1,8 +1,8 @@
 import {seal,open,type Envelope} from './index.ts';
 import type {ChatMessage} from '../providers/index.ts';
-export type Scope={guild:string;channel:string;user:string;funding:'personal'|'guild'};
+export type Scope={guild:string;channel:string;user:string;funding:'personal'|'guild';provider?:string};
 export type StoredTurn={request_id:string;envelope:Envelope;byte_budget:number};
-const aad=(s:Scope,id:string)=>JSON.stringify(['chromatic-memory-v1',s.guild,s.channel,s.user,s.funding,id]);
+const aad=(s:Scope,id:string)=>JSON.stringify(['chromatic-memory-v1',s.guild,s.channel,s.user,s.funding,id,...(s.provider&&s.provider!=='openai'?[s.provider]:[])]);
 export function turnBudget(prompt:string,answer:string){return Buffer.byteLength(prompt,'utf8')+Buffer.byteLength(answer,'utf8')+128;}
 export function packTurn(s:Scope,id:string,prompt:string,answer:string,key:Buffer){
  const bytes=turnBudget(prompt,answer);if(bytes>12352)return null;

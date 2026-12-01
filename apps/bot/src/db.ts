@@ -1,3 +1,4 @@
+import {validateCredential,type ProviderId,type ProviderCredential} from '../../../packages/providers/catalog.ts';
 import {open} from '../../../packages/encryption/index.ts';
 export class Database {
  private url:string;
@@ -10,18 +11,18 @@ export class Database {
  console.info('Database response',{table,status:res.status});
  if(!res.ok)throw new Error('Database unavailable');return await res.json() as T[];
  }
- async rpc<T>(name:'m5_reserve'|'m5_finish'|'m5_memory'|'m5_cleanup',body:Record<string,unknown>):Promise<T>{
+ async rpc<T>(name:'m6_reserve'|'m6_finish'|'m5_memory'|'m5_cleanup'|'m6_uninstall',body:Record<string,unknown>):Promise<T>{
  const res=await fetch(new URL('/rest/v1/rpc/'+name,this.url),{method:'POST',headers:{apikey:this.secret,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
  if(!res.ok)throw new Error('Quota database unavailable');
  return await res.json() as T;
  }
- async credential(source:'personal'|'guild',id:string){
- const rows=await this.rows<{key_version:number;nonce:string;tag:string;ciphertext:string}>('credentials',{[source==='guild'?'guild_id':'user_id']:id,provider:'openai'});
+ async credential(source:'personal'|'guild',id:string,provider:ProviderId):Promise<ProviderCredential>{
+ const rows=await this.rows<{key_version:number;nonce:string;tag:string;ciphertext:string}>('credentials',{[source==='guild'?'guild_id':'user_id']:id,provider});
  if(rows.length!==1||rows[0].key_version!==1)throw new Error('Credential unavailable');
  const row=rows[0];const decode=(v:string)=>{if(!/^\\x[0-9a-f]+$/i.test(v))throw new Error('Invalid credential');return Buffer.from(v.slice(2),'hex').toString('base64');};
  console.info('Credential decryption started');
- const plaintext=open({version:1,nonce:decode(row.nonce),tag:decode(row.tag),ciphertext:decode(row.ciphertext)},this.key,(source==='guild'?'guild:':'user:')+id);
+ const plaintext=open({version:1,nonce:decode(row.nonce),tag:decode(row.tag),ciphertext:decode(row.ciphertext)},this.key,(source==='guild'?'guild:':'user:')+id+(provider==='openai'?'':':'+provider+':v1'));
  console.info('Credential decryption succeeded');
- return plaintext;
+ return validateCredential(provider,provider==='openai'?{apiKey:plaintext}:JSON.parse(plaintext));
  }
 }
