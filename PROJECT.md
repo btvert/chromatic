@@ -1,6 +1,6 @@
 # dsweet — PROJECT.md
 
-Status: M2 restricted bot implementation; verification pending | 2026-11-30 | Repository: btvert/dsweet (public)
+Status: M3 dashboard implementation; verification pending | 2026-11-30 | Repository: btvert/dsweet (public)
 
 ## Mission and working agreement
 
@@ -127,3 +127,6 @@ Workspace, dashboard preview, bot scaffold, encryption and configuration tests, 
 
 ## M2 implementation record
 Discord guild-scoped slash command, mention/prefix handling, OpenAI adapter, secret-key REST access, encrypted credential retrieval, explicit payer routing, role/channel checks, local single-user test restriction, timeout and chunking implemented. Existing M1 schema applied remotely and verified earlier; no additional migration required. Local seed script and tests added. Build, live Discord and provider verification pending; atomic quotas and usage accounting remain M4/M5. Not production ready.
+
+## M3 implementation record
+Owner confirmed M2 live inference and rejection checks after resolving OpenAI balance. M3 adds Discord OAuth state verification, encrypted short-lived HttpOnly session cookies, live Discord Manage Guild/Administrator and bot installation checks, personal and guild credential management, model/prefix/channel/funding settings. Existing schema reused; no migration required. Dashboard build and live OAuth/authorization tests pending. Bot remains restricted to test guild/user; role policies and atomic quotas remain M4. Session logout clears the local cookie; server-side revocation and broader guild pagination remain hardening work.
