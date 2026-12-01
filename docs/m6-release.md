@@ -1,0 +1,44 @@
+# M6 verification and release gates
+
+## Current status
+
+Release candidate source, not public launch. Existing Supabase project has the M6 migrations. No hosting purchases, DNS changes, global command deployment, or public mode activation were made.
+
+## Local update (Windows / Node 22)
+
+Stop both processes. From the root:
+```cmd
+git pull origin main
+npm install
+npm run typecheck
+npm test
+npm run build
+npm audit --audit-level=high
+```
+Review and commit the generated package-lock.json; CI uses npm ci once it exists. Do not commit secrets. Existing encryption keys must remain unchanged. Sign in again after the session migration; old cookies deliberately no longer authenticate.
+
+```cmd
+npm run dev -w @chromatic/dashboard
+npm run start -w @chromatic/bot
+```
+Run in separate terminals. Keep CHROMATIC_MODE=preview (default) and existing test IDs. Add keys in dashboard, choose server default and allowed alternatives, save settings. Direct provider catalog is a conservative candidate allowlist intersected with actual model discovery on credential save/check, not an unrestricted arbitrary-model selector. Check models before selection. Claude workspace ID is optional except when required by the key; Gemini uses Google AI Studio key. No provider fallback.
+
+## Tests before launch
+
+- Test OpenAI existing key, Claude direct key (workspace where required), Gemini direct key; personal/server scope; invalid key, missing key, disallowed alternative, provider timeout and quota failure. Model listing does not prove inference access; make one authorized prompt per model/provider. Verify actual input/output tokens, including thinking/cache tokens, and that no prompt/key is logged.
+- Test two separate guilds and multiple users in beta; deny overrides allow, live role removal, cross-guild/channel/user/payer/provider memory isolation; reset during inference; concurrent global and guild caps. Verify session revocation after logout and account deletion; account deletion retains limited usage IDs for up to 30 days for quota integrity. Test stale cookies and unauthorized dashboard mutations.
+- Verify install/invite, dashboard settings/role picker, theme, mobile, keyboard navigation, HTTPS, CSP, OAuth redirects, graceful restart, guild removal, kill switch and recovery. Verify backup restore using preserved encryption keys in isolated staging; no real keys in fixtures. Confirm dependency audit and clean CI before launch.
+
+## Modes
+
+- preview: existing test guild/user only, prefix enabled unless explicitly disabled.
+- beta: CHROMATIC_MODE=beta, CHROMATIC_BETA_GUILD_IDS=comma-separated approved IDs. Prefix disabled unless approved intent and CHROMATIC_PREFIX_ENABLED=true.
+- public: explicitly set CHROMATIC_MODE=public only after owner signoff. Global commands register on startup. Disable old test-guild commands as part of cutover if duplicate commands appear. No public mode yet.
+
+Emergency stop (SQL editor as database owner): `update public.service_controls set inference_enabled=false where singleton;` Restore with true after review. In-flight calls cannot be recalled. Local process switch CHROMATIC_INFERENCE_DISABLED=true takes effect at restart. For coordinated cutover, stop old bot/dashboard, confirm new versions, then revoke service_role execution on legacy m5_reserve/m5_settings/m5_finish (review migration/test compatibility). Old OpenAI-only admission is temporarily retained and rejects non-OpenAI guild configurations; do not leave legacy runtimes active in beta.
+
+## Deployment (approval required)
+
+Use a persistent Docker host with sufficient RAM and a supported Node 22 runtime. Dashboard can be Vercel if plan terms permit, otherwise a separate HTTPS Node host. Set exact DASHBOARD_URL and Discord redirect /auth/callback. Keep all keys server-only. Set bot health port via compose; health checks are local only. Monitor failures, quota pressure, storage, gateway disconnects, logs and VPS budget. Never put keys into Docker build args, Git, browser env, or preview deployments. Isolate staging from production; preserve CREDENTIAL_KEY_V1 and MEMORY_KEY_V1 securely with backup, DASHBOARD_SESSION_KEY separately. Before rotating encryption keys, develop and test re-encryption and rollback; do not just replace them. Confirm backup availability and restore procedure for chosen Supabase plan. Do not use CLI migration repair/push against production until history is reviewed; local foundation filename now aligns with remote version. No billing or DPT.
+
+Remaining release gates: generate and commit lockfile; passing CI and actual builds/audit; browser/provider and multi-guild live checks; full security review including nonce-based CSP evaluation, encryption rotation, revocation during in-flight requests, load testing and retention/backup verification; approve legal policies, actual host and budget, DNS/OAuth, and public launch. Additional gateways/cloud providers remain disabled.

@@ -1,17 +1,21 @@
 # chromatic
-Open-source Discord AI platform. M2 restricted local bot preview; not for public deployment.
 
-## Local setup
-Use Node 22 and npm. Run `npm install`, `npm run typecheck`, `npm test`, `npm run build`. Start the dashboard with `npm run dev -w @chromatic/dashboard`. Copy `.env.example` to `.env` for future server configuration; never commit it. Generate a 32-byte key with `openssl rand -base64 32`. Apply the SQL migration to a dedicated Supabase development project after review. All tables deny direct anonymous/authenticated access; server authorization is required before any service-role operations. Atomic quota enforcement is deferred to M4.
+Open-source Discord AI assistant with free BYOK software features. Direct OpenAI, Anthropic and Gemini adapters in M6 release preview. Not yet a public production release. [Roadmap](PROJECT.md) · [M6 verification](docs/m6-release.md) · [Security](SECURITY.md).
 
-## Hosting
-Dashboard root: apps/dashboard (workspace dependencies installed from repository root). Bot Docker scaffold is not a live Discord service. No paid infrastructure or billing is enabled.
+## Setup
 
-License: AGPL-3.0-only (full license text pending inclusion). See PROJECT.md for roadmap.
+Use Node 22 and npm. Copy .env.example to .env (bot); copy the dashboard variables to apps/dashboard/.env.local. Use a dedicated Supabase project and Discord application for self-hosted testing. Review and apply migrations in order. Generate three independent 32-byte base64 keys using `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`: CREDENTIAL_KEY_V1 (shared bot/dashboard), MEMORY_KEY_V1 (bot only) and DASHBOARD_SESSION_KEY (dashboard only). Never commit credentials or change encryption keys without migration/backup.
 
-## M2 local test (Node 22)
-Enable Message Content intent in Discord, invite the bot with bot and applications.commands scopes, View Channels, Send Messages, Read Message History and Send Messages in Threads. No Administrator permission. Enable Discord Developer Mode and copy your private test server and your own user IDs into CHROMATIC_TEST_GUILD_ID and CHROMATIC_TEST_USER_ID in the root .env. Use SUPABASE_SECRET_KEY (sb_secret_) instead of the legacy key. Generate CREDENTIAL_KEY_V1 with node -e "console.log(require('crypto').randomBytes(32).toString('base64'))".
-Add CHROMATIC_TEST_OPENAI_KEY to the ignored .env temporarily, then from the repository root run node scripts/seed-test.mjs and enter a test channel ID and a role ID you hold. Remove CHROMATIC_TEST_OPENAI_KEY afterward. The script writes encrypted personal credentials and enables the test guild; use a dedicated test database/guild as it updates existing settings. Run npm install, npm run typecheck, npm test, npm run start -w @chromatic/bot. Try /ask, a bot mention, and !ai in the allowed channel. Only the configured test user can invoke inference. Provider charges apply to the supplied key. No production deployment until atomic quotas and usage accounting are implemented. OAuth redirects are M3.
+Create a Discord application/bot, enable Message Content intent only if using custom prefixes and allowed, add the OAuth callback URL (local http://localhost:3000/auth/callback), set client ID/secret, bot token, Supabase URL/secret key and test guild/user IDs. Invite using bot and applications.commands scopes with View Channels, Send Messages and Read Message History; no Administrator. Enable the bot in the dashboard after selecting allowed channels, roles, provider and funding.
 
-## M3 dashboard preview
-For local Next.js development, put dashboard variables in apps/dashboard/.env.local (ignored): DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN, SUPABASE_URL, SUPABASE_SECRET_KEY, CREDENTIAL_KEY_V1 (same as bot), DASHBOARD_URL=http://localhost:3000, and a separate DASHBOARD_SESSION_KEY generated with node -e "console.log(require('crypto').randomBytes(32).toString('base64'))". Add http://localhost:3000/auth/callback to Discord OAuth2 redirects. For hosted HTTPS use the exact hosted origin and corresponding callback, with server-only environment variables. Never use NEXT_PUBLIC_ for secrets. Sessions use encrypted HttpOnly cookies with a maximum one-hour lifetime; sign-out clears the local cookie. Discord permissions and bot installation are checked on server changes. Next.js server actions enforce origin checks. Only the first 200 Discord guilds are listed in this preview. Existing database tables are reused. Test personal key replacement/deletion, cross-user isolation, server permission revocation and settings persistence before public deployment. The bot remains restricted to the test guild/user; role policy management is M4.
+```sh
+npm install
+npm run typecheck
+npm test
+npm run build
+npm run dev -w @chromatic/dashboard
+npm run start -w @chromatic/bot
+```
+Run bot and dashboard in separate terminals. Generate/commit package-lock.json before reproducible CI/Docker release; use npm ci thereafter. Keep preview mode until authorized beta. Docker: `docker compose up -d --build` for the bot after lockfile exists. See docs/m6-release.md for staging, provider setup, backup, rollback, and deployment gates.
+
+All inference uses the selected user's or guild's provider key, no silent fallback. Memory optional, five turns / 24 hours; 30-day usage metadata. No subscriptions or funded inference enabled. See draft [privacy](docs/privacy.md) and [terms](docs/terms.md). Provider API charges are separate from chromatic. Licensed AGPL-3.0-only; see LICENSE.

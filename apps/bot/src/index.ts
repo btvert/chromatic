@@ -1,4 +1,5 @@
 import {Client,GatewayIntentBits,REST,Routes,SlashCommandBuilder} from 'discord.js';
+import {createServer} from 'node:http';
 import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {requireEnv} from '../../../packages/config/index.ts';
@@ -14,7 +15,7 @@ const token=requireEnv('DISCORD_BOT_TOKEN'), app=requireEnv('DISCORD_CLIENT_ID')
 const betaGuilds=(process.env.CHROMATIC_BETA_GUILD_IDS??'').split(',').map(x=>x.trim()).filter(Boolean);if(mode==='preview'&&(!/^\d{1,20}$/.test(testGuild)||!/^\d{1,20}$/.test(tester)))throw new Error('Invalid preview IDs');if(mode==='beta'&&(!betaGuilds.length||betaGuilds.some(x=>!/^\d{1,20}$/.test(x))))throw new Error('Invalid beta allowlist');
 const prefixEnabled=process.env.CHROMATIC_PREFIX_ENABLED!=='false'&&mode==='preview'||process.env.CHROMATIC_PREFIX_ENABLED==='true';
 const allowed=(guild:string,user:string)=>modeAllows(mode,guild,user,testGuild,tester,betaGuilds);
-let active=0,stopping=false;
+let active=0,stopping=false,lastDbSuccess=0;
 const secret=requireEnv('SUPABASE_SECRET_KEY'),url=requireEnv('SUPABASE_URL'),key=Buffer.from(requireEnv('CREDENTIAL_KEY_V1'),'base64');
 if(!secret.startsWith('sb_secret_')||key.length!==32||!/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(url))throw new Error('Invalid server configuration');
 const memoryKey=Buffer.from(requireEnv('MEMORY_KEY_V1'),'base64');
@@ -88,10 +89,13 @@ client.on('messageCreate',async m=>{
  let stage='message settings';let invoked=false;const started=Date.now();
  try{const s=await settings(guild);if(!s?.enabled)return;const mention=new RegExp('^<@!?'+client.user!.id+'>');const match=m.content.match(mention);if(!match&&(!prefixEnabled||!m.content.startsWith(s.prefix)))return;invoked=true;const prompt=m.content.slice(match?match[0].length:s.prefix.length).trim();stage='member lookup';const member=await m.guild!.members.fetch({user:m.author.id,force:true});stage='inference';const answer=await infer('m:'+m.id,guild,m.author.id,m.channelId,[...member.roles.cache.keys()],prompt,null);stage='Discord delivery';for(const part of chunks(answer))await m.reply({content:part,allowedMentions:mentions});console.info('Discord response delivered',{durationMs:Date.now()-started});}catch(error){failure(stage,error);if(invoked)await m.reply({content:userError(error),allowedMentions:mentions}).catch(()=>{});}finally{active--;}
 });
-client.once('clientReady',()=>{console.log('chromatic bot online',{mode});const cleanup=()=>void db.rpc<boolean>('m6_cleanup',{}).catch(e=>failure('retention cleanup',e));cleanup();setInterval(cleanup,60000).unref();});
+client.once('clientReady',()=>{console.log('chromatic bot online',{mode});const cleanup=()=>void db.rpc<boolean>('m6_cleanup',{}).then(()=>{lastDbSuccess=Date.now();}).catch(e=>failure('retention cleanup',e));cleanup();setInterval(cleanup,60000).unref();});
 client.on('error',()=>console.error('Discord client error'));
 client.on('guildDelete',g=>{void db.rpc<boolean>('m6_uninstall',{p_guild:g.id}).catch(e=>failure('guild uninstall',e));});
 async function start(){const rest=new REST({version:'10'}).setToken(token);const body=[command.toJSON(),memoryCommand.toJSON(),resetCommand.toJSON()];if(mode==='public')await rest.put(Routes.applicationCommands(app),{body});else for(const guild of mode==='preview'?[testGuild]:betaGuilds)await rest.put(Routes.applicationGuildCommands(app,guild),{body});await client.login(token);}
-function shutdown(){if(stopping)return;stopping=true;const deadline=Date.now()+85000;const timer=setInterval(()=>{if(active===0||Date.now()>deadline){clearInterval(timer);client.destroy();}},250);}
+const healthPort=Number(process.env.CHROMATIC_HEALTH_PORT??0);if(!Number.isInteger(healthPort)||healthPort<0||healthPort>65535)throw new Error('Invalid health port');
+const health=healthPort?createServer((req,res)=>{const ready=client.isReady()&&!stopping&&Date.now()-lastDbSuccess<120000;res.writeHead(req.url==='/health'?ready?200:503:404,{'Content-Type':'text/plain','Cache-Control':'no-store'});res.end(ready?'ready':'unavailable');}):null;
+health?.listen(healthPort,'127.0.0.1');
+function shutdown(){if(stopping)return;stopping=true;health?.close();const deadline=Date.now()+85000;const timer=setInterval(()=>{if(active===0||Date.now()>deadline){clearInterval(timer);client.destroy();}},250);}
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
-start().catch(error=>{failure('startup command registration/login',error);process.exitCode=1;client.destroy();});
+start().catch(error=>{failure('startup command registration/login',error);process.exitCode=1;health?.close();client.destroy();});
