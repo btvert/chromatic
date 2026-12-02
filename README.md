@@ -2,7 +2,7 @@
 
 Open-source Discord AI assistant with free BYOK software features. Direct OpenAI, Anthropic and Gemini adapters in M6 release preview. Not yet a public production release. [Roadmap](PROJECT.md) · [M6 verification](docs/m6-release.md) · [Security](SECURITY.md).
 
-## Setup
+## Setup 
 
 Use Node 22 and npm. Copy .env.example to .env (bot); copy the dashboard variables to apps/dashboard/.env.local. Use a dedicated Supabase project and Discord application for self-hosted testing. Review and apply migrations in order. Generate three independent 32-byte base64 keys using `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`: CREDENTIAL_KEY_V1 (shared bot/dashboard), MEMORY_KEY_V1 (bot only) and DASHBOARD_SESSION_KEY (dashboard only). Never commit credentials or change encryption keys without migration/backup.
 
