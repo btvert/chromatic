@@ -70,10 +70,8 @@ export async function clearGuildMemory(_prev:{ok:boolean;message:string},f:FormD
 export async function clearGuildInstructions(_prev:{ok:boolean;message:string},f:FormData):Promise<{ok:boolean;message:string}>{
  try{
   const guild=String(f.get('guild')??'');await authorize(guild);
-  const rows=await db<{system_instructions:string}[]>('guild_settings',{guild_id:'eq.'+guild,select:'system_instructions'});
-  if(rows.length!==1)throw new Error('Server settings unavailable');
-  // Compare the saved value so a concurrent edit cannot be silently overwritten.
-  await db('guild_settings',{guild_id:'eq.'+guild,system_instructions:'eq.'+rows[0].system_instructions},'PATCH',{system_instructions:''});
+  // Scope the write to the authorized guild and the instruction column only.
+  await db('guild_settings',{guild_id:'eq.'+guild},'PATCH',{system_instructions:''});
   const saved=await db<{system_instructions:string}[]>('guild_settings',{guild_id:'eq.'+guild,select:'system_instructions'});
   if(saved.length!==1||saved[0].system_instructions!=='')throw new Error('Instruction reset not confirmed');
   revalidatePath('/');
