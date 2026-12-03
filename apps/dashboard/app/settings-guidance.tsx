@@ -1,0 +1,59 @@
+'use client';
+
+import {useEffect,useId,useRef,useState} from 'react';
+import {fundingConflict} from '../lib/settings-validation';
+import {Icon} from './icons';
+
+// A focusable button, not a form submitter. No reliance on native title tooltips.
+export function Info({label,text}:{label:string;text:string}){
+ const id=useId();
+ const ref=useRef<HTMLSpanElement>(null);
+ const [hover,setHover]=useState(false);
+ const [focus,setFocus]=useState(false);
+ const [pinned,setPinned]=useState(false);
+ const [dismissed,setDismissed]=useState(false);
+ const open=!dismissed&&(hover||focus||pinned);
+ useEffect(()=>{
+  if(!open)return;
+  function outside(e:PointerEvent){if(!ref.current?.contains(e.target as Node)){setPinned(false);setDismissed(true);}}
+  function escape(e:KeyboardEvent){if(e.key==='Escape'){setPinned(false);setDismissed(true);}}
+  document.addEventListener('pointerdown',outside);
+  document.addEventListener('keydown',escape);
+  return ()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};
+ },[open]);
+ return <span className="setting-info" ref={ref} onMouseEnter={()=>{setHover(true);setDismissed(false);}} onMouseLeave={()=>setHover(false)}>
+  <button className="setting-info-button" type="button" aria-label={'About '+label} aria-describedby={id}
+   onFocus={()=>{setFocus(true);setDismissed(false);}} onBlur={()=>{setFocus(false);setPinned(false);}}
+   onClick={()=>{setPinned(!pinned);setDismissed(pinned);}}>i</button>
+  <span className="setting-tooltip" id={id} role="tooltip" data-open={open}>{text}</span>
+ </span>;
+}
+export function FieldTitle({id,label,text}:{id:string;label:string;text:string}){
+ return <span className="setting-title"><label htmlFor={id}>{label}</label><Info label={label} text={text}/></span>;
+}
+
+export function ChannelControls({channels,selected}:{channels:{id:string;name:string}[];selected:string[]}){
+ const [checked,setChecked]=useState(()=>selected.filter(id=>channels.some(c=>c.id===id)));
+ const [enabled,setEnabled]=useState(false);
+ useEffect(()=>{
+  const read=()=>{const form=document.getElementById('server-settings') as HTMLFormElement|null;if(form)setEnabled(new FormData(form).get('enabled')==='on');};
+  read();
+  document.addEventListener('change',read);
+  return ()=>document.removeEventListener('change',read);
+ },[]);
+ return <>
+  <div className="setting-section-heading"><h3 className="subheading">Allowed channels</h3><Info label="Allowed channels" text="Chromatic only responds in these selected channels. An empty list denies all requests. Select channels and save server settings to apply changes."/><span className="setting-count" aria-live="polite">{checked.length} selected</span></div>
+  <div className="channel-list">{channels.map(c=><label key={c.id} className="channel-option"><input form="server-settings" type="checkbox" name="channel" value={c.id} checked={checked.includes(c.id)} onChange={e=>setChecked(previous=>e.target.checked?[...previous,c.id]:previous.filter(id=>id!==c.id))}/><Icon name="channels" size={16}/>{c.name}</label>)}{!channels.length&&<p>No eligible text channels.</p>}</div>
+  {enabled&&!checked.length&&<p className="configuration-warning" role="status">No channels selected. Select a channel before saving with the bot enabled, or disable the bot.</p>}
+ </>;
+}
+export function FundingHint(){
+ const [message,setMessage]=useState<string|null>(null);
+ useEffect(()=>{
+  const read=()=>{const form=document.getElementById('server-settings') as HTMLFormElement|null;if(form){const data=new FormData(form);setMessage(fundingConflict(data.get('allowed_funding'),data.get('funding')));}};
+  read();
+  document.addEventListener('change',read);
+  return ()=>document.removeEventListener('change',read);
+ },[]);
+ return message?<p className="configuration-warning full" role="status">{message}</p>:null;
+}
