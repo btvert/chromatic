@@ -28,7 +28,6 @@ export function modelSuggestions(s:SuggestionSettings,query:string,selectedFundi
  if(selectedFunding!==null&&(!fundingPermitted(s.allowed_funding,selectedFunding)||!configuredProviders))return [];
  const compatible=(p:ProviderId)=>selectedFunding===null||configuredProviders!.has(p);
  const choices:Suggestion[]=[];
- const defaultPair=s.provider+':'+s.model;
  if(isProvider(s.provider)&&validModel(s.provider,s.model)&&compatible(s.provider)){
   choices.push({name:'Server default · '+providerNames[s.provider]+' / '+s.model,value:DEFAULT_MODEL});
  }
