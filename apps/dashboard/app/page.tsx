@@ -1,64 +1,54 @@
-import type {ReactNode} from 'react';
-import {me,manageable,channels,db,roles,rpc,memberships as listMemberships,type Guild} from '../lib/server';
-import RolePolicies from './role-policies';
-import MemoryControls from './memory-controls';
-import Usage,{type UsageRow} from './usage';
-import {Shell,Brand,serverItems} from './shell';
-import {Avatar} from './guild-picker';
-import {Icon,type IconName} from './icons';
+import type {Metadata} from 'next';
+import {redirect} from 'next/navigation';
+import {token} from '../lib/server';
+import {dashboardPath,loginPath,docsUrl,sourceUrl,inviteUrl,workspaceUrl} from '../lib/routes';
+import {Brand} from './shell';
 import Theme from './theme';
-import ProviderControls,{ModelControls,AccountDeletion,SettingsForm,ClearGuildMemory,ClearGuildInstructions,PersonalPreference} from './provider-controls';
-import {env} from '../lib/server';
-import {limits} from '../lib/settings-validation';
-import {Info,FieldTitle,ChannelControls,FundingHint} from './settings-guidance';
+import {Icon,type IconName} from './icons';
+import FeatureGraphic from './feature-graphic';
 
 export const dynamic='force-dynamic';
-type Settings={provider:string;allowed_models:string[];enabled:boolean;model:string|null;prefix:string;allowed_channels:string[];funding_source:string|null;input_limit:number;output_limit:number;cooldown_seconds:number;user_rpm:number;guild_rpm:number;guild_concurrency:number;user_daily_tokens:number;guild_daily_tokens:number;allowed_funding:string;memory_enabled:boolean;context_limit:number;system_instructions:string};
-type RolePolicy={role_id:string;allowed:boolean;requests_per_minute:number|null};
-const fields='provider,allowed_models,enabled,model,prefix,allowed_channels,funding_source,input_limit,output_limit,cooldown_seconds,user_rpm,guild_rpm,guild_concurrency,user_daily_tokens,guild_daily_tokens,allowed_funding,memory_enabled,context_limit,system_instructions';
-function Card({title,icon,description,id,children,wide=false,help}:{title:string;icon:IconName;description?:string;id?:string;children:ReactNode;wide?:boolean;help?:string}){return <section id={id} className={'dashboard-card '+(wide?'wide':'')}><div className="card-heading"><Icon name={icon} size={22}/><h2>{title}</h2>{help&&<Info label={title} text={help}/>}</div>{description&&<p className="card-description">{description}</p>}{children}</section>;}
-function Hero(){return <div className="overview-banner"><div className="banner-brand"><img src="/brand.webp" alt="" width="58" height="58"/><div><strong>chromatic</strong><p>Your Discord AI assistant.</p></div></div><div className="banner-features"><div><Icon name="memory" size={25}/><span><strong>Conversational memory</strong><small>Optional, private context</small></span></div><div><Icon name="chart" size={25}/><span><strong>Usage analytics</strong><small>Track tokens and requests</small></span></div><div><Icon name="key" size={25}/><span><strong>Bring your own key</strong><small>Use your own API access</small></span></div></div></div>;}
-export default async function Home({searchParams}:{searchParams:Promise<{guild?:string;error?:string;days?:string}>}){
- const q=await searchParams;const u=await me().catch(()=>null);
- if(!u)return <div className="login-screen"><header><Brand/><Theme/></header><main><Hero/><Card title="Welcome to chromatic" icon="user" description="Open-source Discord AI. Bring your own key.">{q.error&&<p role="alert">Login failed. Try again.</p>}<a className="primary-link" href="/auth/login">Sign in with Discord</a></Card></main></div>;
- const memberships=await listMemberships();const gs=memberships.filter(manageable);
- const choices=gs.map(({id,name,icon})=>({id,name,icon}));const selected=gs.find(g=>g.id===q.guild);const days=q.days==='7'?7:q.days==='30'?30:1;
- if(q.guild&&!selected)return <Shell user={u} servers={choices}><Card title="Server unavailable" icon="shield" description="You no longer have permission to manage this server, or it could not be found."><a href="/">Return to personal account</a></Card></Shell>;
- if(!selected){
-  const [prefs,keys,ownUsage,memoryPrefs]=await Promise.all([
-   db<{preferred_funding:string|null}[]>('user_settings',{user_id:'eq.'+u.id,select:'preferred_funding'}),
-   db<{provider:string}[]>('credentials',{user_id:'eq.'+u.id,select:'provider'}),
-   rpc<UsageRow[]>('m6_usage',{p_user:u.id,p_guild:null,p_days:days}),
-   db<{guild_id:string;enabled:boolean}[]>('memory_preferences',{user_id:'eq.'+u.id,select:'guild_id,enabled'})
-  ]);
-  return <Shell user={u} servers={choices}><Hero/><div className="page-heading"><Icon name="user" size={29}/><div><h1>Personal account</h1><p>Manage your API key, memory and personal usage across your servers.</p></div></div><div className="dashboard-grid personal-grid">
-   <Card id="credentials" icon="key" title="AI providers" description="Your personal credentials are used when a server permits personal funding."><ProviderControls configured={keys.map(k=>k.provider)}/><div className="card-divider"/><PersonalPreference value={prefs[0]?.preferred_funding}/><div className="card-divider"/><AccountDeletion/></Card>
-   <Card id="memory" icon="memory" title="Conversation memory" help="Optional saved context, up to five exchanges for 24 hours. Memory is separate for each server, channel, user, payer and provider; opt in separately for each server." description="Opt in to short-term context for more natural conversations. Up to five exchanges, expiring after 24 hours. Discord replies remain visible in the channel."><MemoryControls memberships={memberships.map(({id,name,icon})=>({id,name,icon}))} preferences={memoryPrefs}/></Card>
-   <Card id="usage" icon="chart" title="Personal usage" description="Your usage across all servers."><Usage rows={ownUsage} days={days}/></Card>
-  </div></Shell>;
- }
- const cs=await channels(selected.id,gs).catch(()=>null);
- if(!cs)return <Shell user={u} servers={choices} selected={selected} available={false}><div className="page-heading"><Avatar name={selected.name} id={selected.id} hash={selected.icon} size={52}/><div><h1>{selected.name}</h1><p>Server management</p></div></div><Card title="Server unavailable" icon="shield" description="Bot installation or server access could not be verified. Select another server or retry."><a href={'/?guild='+selected.id}>Retry</a><p><a className="primary-link" href={'https://discord.com/oauth2/authorize?'+new URLSearchParams({client_id:env('DISCORD_CLIENT_ID'),scope:'bot applications.commands',permissions:'68608',guild_id:selected.id,disable_guild_select:'true'}).toString()}>Invite chromatic</a></p></Card></Shell>;
- const [settings,keys,rs,policies,serverUsage]=await Promise.all([
-  db<Settings[]>('guild_settings',{guild_id:'eq.'+selected.id,select:fields}),
-  db<{provider:string}[]>('credentials',{guild_id:'eq.'+selected.id,select:'provider'}),
-  roles(selected.id,gs).catch(()=>null),
-  db<RolePolicy[]>('role_policies',{guild_id:'eq.'+selected.id,select:'role_id,allowed,requests_per_minute'}),
-  rpc<UsageRow[]>('m6_usage',{p_user:null,p_guild:selected.id,p_days:days})
- ]);
- const s=settings[0];const id=selected.id;
- const selectedChannels=cs.filter(c=>s?.allowed_channels.includes(c.id)).map(c=>c.id);
- const permittedRoles=policies.filter(p=>p.allowed&&rs?.some(r=>r.id===p.role_id)).length;
- const fundingMode=s?.allowed_funding??'both',defaultFunding=s?.funding_source??'personal';
- return <Shell user={u} servers={choices} selected={selected}><div className="server-heading"><div className="page-heading"><Avatar name={selected.name} id={id} hash={selected.icon} size={52}/><div><h1>{selected.name}</h1><p>Server configuration and usage.</p></div></div><span className="key-status"><span className={'status-dot '+(s?.enabled?'configured':'')}/>{s?.enabled?'Bot enabled':'Bot disabled'}</span></div><nav className="server-tabs" aria-label="Server configuration">{serverItems(id).map(item=><a href={item.href} key={item.href}><Icon name={item.icon}/>{item.label}</a>)}</nav>
-  
-  <div className="setup-strip"><strong>Setup</strong>{[[true,"Bot installed"],[keys.some(k=>k.provider===(s?.provider??"openai"))||s?.allowed_funding==="personal","Server key or personal-only funding"],[Boolean(s?.model),"Default model"],[selectedChannels.length>0,selectedChannels.length?"Channels ("+selectedChannels.length+")":"Channels — required"],[permittedRoles>0,rs?permittedRoles?"Allowed roles ("+permittedRoles+")":"Roles — required":"Roles — unverified"],[Boolean(s?.enabled),"Enabled"]].map(([ok,label])=><span key={String(label)} className={ok?"setup-done":""}>{ok?"✓":"○"} {label}</span>)}</div><div className="dashboard-grid server-grid" key={id}>
-   <Card id="general" icon="settings" title="General settings" description="Core bot configuration for this server."><div className="form-grid"><div className="field"><FieldTitle id="server-prefix" label="Prefix" text="Custom text at the beginning of a Discord message that triggers Chromatic where prefix commands are enabled. Slash commands and mentions are separate."/><input id="server-prefix" key={s?.prefix??'!ai'} form="server-settings" name="prefix" defaultValue={s?.prefix??'!ai'} maxLength={32} required/></div><ModelControls provider={s?.provider??'openai'} model={s?.model??null} allowed={s?.allowed_models??[]}/><div className="field"><FieldTitle id="default-funding" label="Default funding" text="Server fallback payer when neither an explicit command choice nor a personal preference is supplied. It must be permitted by Allowed funding."/><select id="default-funding" key={defaultFunding} form="server-settings" name="funding" defaultValue={s?.funding_source??'personal'}><option value="personal">Personal</option><option value="guild">Server</option></select></div><label className="toggle-field full"><input key={String(s?.enabled??false)} form="server-settings" type="checkbox" name="enabled" defaultChecked={s?.enabled??false}/> Enable bot in this server</label></div><div className="card-divider"/><ChannelControls key={JSON.stringify([selectedChannels,cs.map(c=>c.id)])} channels={cs} selected={selectedChannels} savedEnabled={s?.enabled??false}/></Card>
-   <Card id="context" icon="memory" title="Context & funding" description="Control conversation memory and funding options."><div className="form-grid"><div className="setting-toggle-row full"><label className="toggle-field"><input key={String(s?.memory_enabled??false)} form="server-settings" type="checkbox" name="memory_enabled" defaultChecked={s?.memory_enabled??false}/> Allow members to opt in to memory</label><Info label="Conversation memory" text="Allow members to opt in to saved conversation history. Opt-in is individual; history is scoped and expires after 24 hours."/></div><div className="field"><FieldTitle id="context-budget" label="Context budget" text="Combined conservative budget for instructions, prompt, saved history, framing overhead and generated output. This is a safety ceiling, not a provider invoice."/><input id="context-budget" key={s?.context_limit??8192} form="server-settings" name="context_limit" type="number" min={256} max={8192} required defaultValue={s?.context_limit??8192}/></div><div className="field"><FieldTitle id="allowed-funding" label="Allowed funding" text="Restricts which API credentials can pay for member requests: personal keys, the server key, or both. Discord suggestions follow this policy."/><select id="allowed-funding" key={fundingMode} form="server-settings" name="allowed_funding" defaultValue={s?.allowed_funding??'both'}><option value="both">Both</option><option value="personal">Personal only</option><option value="guild">Server only</option></select></div><FundingHint mode={fundingMode} payer={defaultFunding}/><div className="field full"><FieldTitle id="system-instructions" label="System instructions" text="Persistent instructions applied to every request in this server. Clearing saved conversation history does not remove these instructions."/><textarea id="system-instructions" key={s?.system_instructions??''} form="server-settings" name="instructions" maxLength={4096} rows={5} defaultValue={s?.system_instructions??''} placeholder="Describe how chromatic should respond…"/><span className="small-note">Persistent instructions for every request in this server. Clearing conversation memory does not remove them.</span></div></div><ClearGuildInstructions guild={id} hasInstructions={Boolean(s?.system_instructions)}/><div className="card-divider"/><h3 className="subheading">Saved conversation history</h3><p className="small-note">Clearing history removes all members’ saved exchanges in this server, not instructions, opt-in preferences, API keys or Discord messages. New exchanges may be saved if memory remains enabled.</p><ClearGuildMemory guild={id}/></Card>
-   <Card id="roles" icon="roles" title="Role policies" help="Members need at least one allowed role. Any matching denied role overrides an allow; the strictest applicable role rate limit applies." description="Add roles to allow, deny or rate limit. Deny overrides allow; at least one allowed role is required.">{!rs?<p className="configuration-warning" role="status">Role verification unavailable. Refresh before changing role policies.</p>:<>{s?.enabled&&permittedRoles===0&&<p className="configuration-warning" role="status">No members are authorized by role. Add an allowed role to permit requests.</p>}<RolePolicies key={id} guild={id} roles={rs.map(({id,name})=>({id,name}))} policies={policies}/></>}</Card>
-   <Card id="limits" icon="gauge" title="Rate limits & safety" description="Manage server and member usage ceilings."><div className="form-grid">{limits.map(([name,label,min,max,initial,help])=><div className="field" key={name}><FieldTitle id={name} label={label} text={help}/><input id={name} key={s?.[name]??initial} form="server-settings" type="number" name={name} min={min} max={max} required defaultValue={s?.[name]??initial}/></div>)}</div></Card>
-   <Card id="providers" icon="key" title="Server AI providers" description="Shared credentials for server-funded requests."><ProviderControls guild={id} configured={keys.map(k=>k.provider)}/></Card>
-   <Card id="usage" icon="chart" title="Server usage" description="Aggregate usage for this server."><Usage rows={serverUsage} days={days} guild={id} quotaLimit={s?.guild_daily_tokens??250000}/></Card>
-  </div><SettingsForm key={id} guild={id}/>
- </Shell>;
+const title='chromatic — Your AI. Your keys. Your Discord.';
+const description='Open-source AI for Discord. Bring your own API key, manage conversation memory and track usage with configurable server permissions.';
+export const metadata:Metadata={title,description,openGraph:{title,description,type:'website',siteName:'chromatic'},twitter:{card:'summary',title,description}};
+
+const steps=[
+ {title:'Invite',copy:'Add Chromatic to a Discord server you manage.',icon:'server'},
+ {title:'Configure',copy:'Connect a supported API key, select channels and roles, and set your usage limits.',icon:'settings'},
+ {title:'Ask',copy:'Start a conversation directly in Discord with /ask, mentions or an enabled custom prefix.',icon:'memory'}
+] as const;
+const principles:{title:string;copy:string;icon:IconName}[]=[
+ {title:'Open source',copy:'Inspect the code or run your own instance under AGPL-3.0.',icon:'home'},
+ {title:'Encrypted credentials',copy:'Your API credentials are encrypted when stored and used only for authorized requests.',icon:'key'},
+ {title:'Administrative control',copy:'Manage allowed channels, roles, models, funding sources and usage ceilings.',icon:'shield'},
+ {title:'Optional memory',copy:'Members choose whether short-term conversation context is retained where the server permits it.',icon:'memory'}
+];
+
+function Invite({url}:{url:string|null}){return url?<a className="primary-link marketing-invite" href={url}><Icon name="server" size={17}/>Invite to server</a>:<span className="marketing-invite-unavailable">Invitation unavailable</span>;}
+
+export default async function Home({searchParams}:{searchParams:Promise<{guild?:string;days?:string;error?:string}>}){
+ const q=await searchParams;
+ // Existing query-based workspace links continue to resolve after the route move.
+ if(typeof q.guild==='string'||typeof q.days==='string')redirect(workspaceUrl(typeof q.guild==='string'?q.guild:undefined,typeof q.days==='string'?q.days:undefined));
+ const signedIn=await token().then(()=>true).catch(()=>false);
+ const invite=inviteUrl(process.env.DISCORD_CLIENT_ID);
+ return <div className="marketing">
+  <header className="marketing-header"><div className="marketing-header-inner"><Brand/><nav aria-label="Main navigation" className="marketing-nav"><a className="marketing-nav-link" href={sourceUrl}>GitHub</a><Theme/><a className="marketing-nav-link" href={signedIn?dashboardPath:loginPath}>{signedIn?'Dashboard':'Sign in'}</a><Invite url={invite}/></nav></div></header>
+  <main className="marketing-main">
+   <section className="marketing-hero" aria-labelledby="hero-heading">
+    <span className="marketing-eyebrow"><span className="preview-dot"/>Release preview · Open-source Discord AI</span>
+    <h1 id="hero-heading">Your AI. Your keys.<br/>Your Discord.</h1>
+    <p className="marketing-lead">Bring powerful AI models into your Discord community with customizable permissions, conversational memory and transparent usage controls.</p>
+    <div className="marketing-actions"><Invite url={invite}/><a className="marketing-secondary" href={sourceUrl}>View on GitHub <span aria-hidden="true">↗</span></a></div>
+    <p className="marketing-hero-note">Bring your own API key. Provider charges may apply.</p>
+    <p className="marketing-preview-note">Hosted access is currently limited to approved testing servers and users. Installing the bot does not grant access to inference during preview.</p>
+    {q.error==='login'&&<p role="alert">Discord sign-in could not be completed. <a href={loginPath}>Try again.</a></p>}
+   </section>
+   <figure className="marketing-figure"><div className="marketing-figure-header"><span className="marketing-figure-brand"><img src="/brand.webp" width="26" height="26" alt=""/>chromatic</span><span>Illustrative feature overview</span></div><FeatureGraphic/></figure>
+   <section className="marketing-section" aria-labelledby="start-heading"><div className="marketing-section-intro"><span className="marketing-kicker">Getting started</span><h2 id="start-heading">From setup to conversation.</h2><p>Three steps to configure your own AI experience.</p></div><div className="marketing-steps">{steps.map((step,i)=><article key={step.title} className="marketing-step"><div className="marketing-step-top"><Icon name={step.icon} size={23}/><span>0{i+1}</span></div><h3>{step.title}</h3><p>{step.copy}</p></article>)}</div></section>
+   <section className="marketing-section marketing-principles" aria-labelledby="principles-heading"><div className="marketing-section-intro"><span className="marketing-kicker">Built around your community</span><h2 id="principles-heading">Control without unnecessary complexity.</h2><p>Choose your provider and configure your community's access. Prompts and selected context are sent to your chosen AI provider; Discord messages remain visible according to channel permissions.</p></div><div className="marketing-principle-grid">{principles.map(item=><article key={item.title}><Icon name={item.icon} size={22}/><div><h3>{item.title}</h3><p>{item.copy}</p></div></article>)}</div></section>
+   <section className="marketing-final"><div><h2>Make Discord your AI workspace.</h2><p>Explore the hosted preview or self-host from the source.</p></div><div className="marketing-actions"><Invite url={invite}/><a className="marketing-secondary" href={dashboardPath}>Open dashboard</a></div></section>
+  </main>
+  <footer className="marketing-footer"><div className="marketing-footer-inner"><div><Brand/><p>Open-source · AGPL-3.0 · Hosted release preview</p></div><nav aria-label="Footer navigation"><a href={sourceUrl}>GitHub</a><a href={docsUrl}>Documentation</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href={dashboardPath}>Dashboard</a></nav></div></footer>
+ </div>;
 }
