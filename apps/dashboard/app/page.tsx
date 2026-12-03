@@ -40,7 +40,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{guild?:
     <h1 id="hero-heading">Your AI. Your keys.<br/>Your Discord.</h1>
     <p className="marketing-lead">Bring powerful AI models into your Discord community with customizable permissions, conversational memory and transparent usage controls.</p>
     <div className="marketing-actions"><Invite url={invite}/><a className="marketing-secondary" href={sourceUrl}>View on GitHub <span aria-hidden="true">↗</span></a></div>
-    <p className="marketing-hero-note">Bring your own API key. Provider charges may apply.</p>
+    <p className="marketing-hero-note">Bring your own API key. Provider charges may apply.</p><p className="marketing-hero-note policy-entry-links">Review our <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Notice</a>.</p>
     <p className="marketing-preview-note">Hosted access is currently limited to approved testing servers and users. Installing the bot does not grant access to inference during preview.</p>
     {q.error==='login'&&<p role="alert">Discord sign-in could not be completed. <a href={loginPath}>Try again.</a></p>}
    </section>

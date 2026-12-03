@@ -22,4 +22,4 @@ All inference uses the selected user's or guild's provider key, no silent fallba
 
 ### Website routes
 
-The public website is at `/`; sign in with Discord to access `/dashboard` for personal and server settings. The public Invite to server link opens Discord's installation flow without a dashboard session, using the existing least-privilege bot scopes and permissions. Installation does not bypass preview/beta runtime restrictions. `/privacy` and `/terms` are public; the expanded hosted terms remain a prelaunch gate.
+The public website is at `/`; sign in with Discord to access `/dashboard` for personal and server settings. The public Invite to server link opens Discord's installation flow without a dashboard session, using the existing least-privilege bot scopes and permissions. Installation does not bypass preview/beta runtime restrictions. `/privacy` and `/terms` are public; expanded hosted terms and privacy drafts are published for review, not final acceptance. Final operator/contact details, eligibility, assent and legal review remain prelaunch gates.

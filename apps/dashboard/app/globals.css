@@ -211,3 +211,22 @@ button.setting-info-button:hover:not(:disabled),button.setting-info-button:focus
  .marketing-principle-grid{grid-template-columns:1fr;gap:18px}
  .marketing-figure-header{font-size:10px}
 }
+
+/* Public legal documents share the site's theme without the narrow sign-in card. */
+.policy-main{max-width:860px;margin:0 auto;padding:56px 28px 70px;overflow-wrap:anywhere}
+.policy-heading h1{font-size:clamp(29px,5vw,42px);margin:10px 0}
+.policy-heading p{font-size:13px}
+.policy-notice{border:1px solid var(--border);background:var(--surface);border-radius:9px;padding:16px 18px;margin:24px 0;color:var(--muted);font-size:14px;line-height:1.65}
+.policy-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 24px}
+.policy-tabs a{border:1px solid var(--border);padding:9px 14px;border-radius:7px;color:var(--muted)}
+.policy-tabs a[aria-current=page]{background:var(--active);color:var(--text)}
+.policy-contents{border:1px solid var(--border);background:var(--panel);border-radius:10px;padding:22px 24px;margin-bottom:28px}
+.policy-contents ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px;list-style:none;padding:0;margin:14px 0 0}
+.policy-article{border-top:1px solid var(--border)}
+.policy-article section{padding:28px 0;border-bottom:1px solid var(--border);scroll-margin-top:24px}
+.policy-article h2,.policy-contents h2{font-size:21px}
+.policy-article p{font-size:15px;line-height:1.75;margin-top:13px;color:var(--text)}
+.policy-article ul{padding-left:22px;line-height:1.8}
+.policy-article a,.policy-contents a,.policy-entry-links a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.policy-entry-links{margin-top:12px;line-height:1.7}
+@media(max-width:600px){.policy-main{padding:32px 18px 44px}.policy-contents{padding:18px}.policy-contents ul{grid-template-columns:1fr}.policy-article section{padding:23px 0}}
