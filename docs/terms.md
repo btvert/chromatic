@@ -91,7 +91,7 @@ For non-sensitive feedback, use the public repository. For security incidents, f
 - [OpenAI API agreement](https://openai.com/policies/services-agreement/)
 - [Anthropic legal center](https://www.anthropic.com/legal)
 - [Gemini API additional terms](https://ai.google.dev/gemini-api/terms)
-- [Chromatic source and license](https://github.com/btvert/chromatic/blob/main/LICENSE)
-- [Security reporting instructions](https://github.com/btvert/chromatic/blob/main/SECURITY.md)
+- [Chromatic source and license](https://github.com/chromatic-bots/chromatic/blob/main/LICENSE)
+- [Security reporting instructions](https://github.com/chromatic-bots/chromatic/blob/main/SECURITY.md)
 
 See the companion [Privacy Notice](privacy.md).

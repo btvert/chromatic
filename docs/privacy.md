@@ -41,6 +41,6 @@ Report privacy or security issues privately through the repository's security re
 - [OpenAI API agreement](https://openai.com/policies/services-agreement/)
 - [Anthropic legal center](https://www.anthropic.com/legal)
 - [Gemini API additional terms](https://ai.google.dev/gemini-api/terms)
-- [Security reporting instructions](https://github.com/btvert/chromatic/blob/main/SECURITY.md)
+- [Security reporting instructions](https://github.com/chromatic-bots/chromatic/blob/main/SECURITY.md)
 
 See the companion [Terms of Service](terms.md).

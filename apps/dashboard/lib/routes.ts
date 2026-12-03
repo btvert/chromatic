@@ -1,7 +1,7 @@
 // Shared public and workspace navigation; no credentials or mutable state.
 export const dashboardPath='/dashboard';
 export const loginPath='/auth/login';
-export const sourceUrl='https://github.com/btvert/chromatic';
+export const sourceUrl='https://github.com/chromatic-bots/chromatic';
 export const docsUrl=sourceUrl+'/blob/main/README.md';
 
 export function workspaceUrl(guild?:string,days?:string|number,section?:string){

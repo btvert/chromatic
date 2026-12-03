@@ -21,3 +21,9 @@ test('privacy explains optional memory, external processing and deletion limits'
  const content=policyMarkdown('privacy');
  for(const fragment of ['24 hours','30 days','five recent exchanges','unpaid Gemini','does not delete Discord messages','encrypted at rest','member opts in'])assert.ok(content.toLowerCase().includes(fragment.toLowerCase()),fragment);
 });
+
+test('policy source and security references use the organization repository',()=>{
+ const base='https://github.com/chromatic-bots/chromatic/blob/main/';
+ assert.ok(policies.terms.links.some(l=>l.href===base+'LICENSE'));
+ for(const kind of ['terms','privacy'] as const)assert.ok(policies[kind].links.some(l=>l.href===base+'SECURITY.md'));
+});

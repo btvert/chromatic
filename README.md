@@ -1,6 +1,6 @@
 # chromatic
 
-Open-source Discord AI assistant with free BYOK software features. Direct OpenAI, Anthropic and Gemini adapters in M6 release preview. Not yet a public production release. [Roadmap](PROJECT.md) · [M6 verification](docs/m6-release.md) · [Security](SECURITY.md).
+Open-source AI access and administration platform, starting with Discord and free BYOK software features. Slack is the first planned business expansion; Teams, Telegram, Twitch and other integrations are future roadmap items, not available integrations. Direct OpenAI, Anthropic and Gemini adapters in M6 release preview. Not yet a public production release. [Roadmap](PROJECT.md) · [M6 verification](docs/m6-release.md) · [Security](SECURITY.md).
 
 ## Setup 
 
@@ -23,3 +23,7 @@ All inference uses the selected user's or guild's provider key, no silent fallba
 ### Website routes
 
 The public website is at `/`; sign in with Discord to access `/dashboard` for personal and server settings. The public Invite to server link opens Discord's installation flow without a dashboard session, using the existing least-privilege bot scopes and permissions. Installation does not bypass preview/beta runtime restrictions. `/privacy` and `/terms` are public; expanded hosted terms and privacy drafts are published for review, not final acceptance. Final operator/contact details, eligibility, assent and legal review remain prelaunch gates.
+
+## Repository and development workflow
+
+Canonical source: https://github.com/chromatic-bots/chromatic. Intended official website: https://chromatic.bot. The Discord production OAuth callback is `https://chromatic.bot/auth/callback` when the production dashboard origin is configured accordingly; local development uses a separate Discord application and isolated credentials/database. See [contributing](CONTRIBUTING.md) and [roadmap](PROJECT.md). Main is production; develop on dev via reviewed feature/fix branches and passing CI. Do not share production credentials with preview deployments or enable public inference until the M6 gates pass.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {dashboardPath,workspaceUrl,inviteUrl} from '../apps/dashboard/lib/routes.ts';
+import {dashboardPath,workspaceUrl,inviteUrl,sourceUrl,docsUrl} from '../apps/dashboard/lib/routes.ts';
 
 test('workspace links preserve guild, usage period and section on the dedicated route',()=>{
  assert.equal(workspaceUrl(),dashboardPath);
@@ -25,4 +25,9 @@ test('public installation uses Discord bot scopes and existing minimum permissio
  assert.equal(inviteUrl(undefined),null);
  assert.equal(inviteUrl('bad'),null);
  assert.equal(inviteUrl('1234567890','bad'),null);
+});
+
+test('public source and documentation use the organization repository',()=>{
+ assert.equal(sourceUrl,'https://github.com/chromatic-bots/chromatic');
+ assert.equal(docsUrl,sourceUrl+'/blob/main/README.md');
 });

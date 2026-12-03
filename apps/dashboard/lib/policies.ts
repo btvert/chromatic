@@ -137,11 +137,11 @@ export const policies:Record<'terms'|'privacy',PolicyDocument>={
       },
       {
         "label": "Chromatic source and license",
-        "href": "https://github.com/btvert/chromatic/blob/main/LICENSE"
+        "href": "https://github.com/chromatic-bots/chromatic/blob/main/LICENSE"
       },
       {
         "label": "Security reporting instructions",
-        "href": "https://github.com/btvert/chromatic/blob/main/SECURITY.md"
+        "href": "https://github.com/chromatic-bots/chromatic/blob/main/SECURITY.md"
       }
     ]
   },
@@ -223,7 +223,7 @@ export const policies:Record<'terms'|'privacy',PolicyDocument>={
       },
       {
         "label": "Security reporting instructions",
-        "href": "https://github.com/btvert/chromatic/blob/main/SECURITY.md"
+        "href": "https://github.com/chromatic-bots/chromatic/blob/main/SECURITY.md"
       }
     ]
   }
