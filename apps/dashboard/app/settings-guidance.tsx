@@ -8,6 +8,7 @@ import {Icon} from './icons';
 export function Info({label,text}:{label:string;text:string}){
  const id=useId();
  const ref=useRef<HTMLSpanElement>(null);
+ const tooltip=useRef<HTMLSpanElement>(null);
  const [hover,setHover]=useState(false);
  const [focus,setFocus]=useState(false);
  const [pinned,setPinned]=useState(false);
@@ -16,7 +17,7 @@ export function Info({label,text}:{label:string;text:string}){
  const [position,setPosition]=useState({left:12,top:0});
  useEffect(()=>{
   if(!open)return;
-  const place=()=>{const box=ref.current?.getBoundingClientRect();if(!box)return;const width=Math.min(270,window.innerWidth-24);setPosition({left:Math.max(12,Math.min(box.left,window.innerWidth-width-12)),top:box.bottom+6});};
+  const place=()=>{const box=ref.current?.getBoundingClientRect();if(!box)return;const width=Math.min(270,window.innerWidth-24),height=tooltip.current?.offsetHeight??0;const below=box.bottom+6;const top=below+height<=window.innerHeight-12?below:Math.max(12,box.top-height-6);setPosition({left:Math.max(12,Math.min(box.left,window.innerWidth-width-12)),top});};
   place();window.addEventListener('resize',place);window.addEventListener('scroll',place,true);
   function outside(e:PointerEvent){if(!ref.current?.contains(e.target as Node)){setPinned(false);setDismissed(true);}}
   function escape(e:KeyboardEvent){if(e.key==='Escape'){setPinned(false);setDismissed(true);}}
@@ -28,7 +29,7 @@ export function Info({label,text}:{label:string;text:string}){
   <button className="setting-info-button" type="button" aria-label={'About '+label} aria-describedby={id}
    onFocus={()=>{setFocus(true);setDismissed(false);}} onBlur={()=>{setFocus(false);setPinned(false);}}
    onClick={()=>{setPinned(!pinned);setDismissed(pinned);}}>i</button>
-  <span className="setting-tooltip" id={id} role="tooltip" data-open={open} style={{left:position.left,top:position.top}}>{text}</span>
+  <span ref={tooltip} className="setting-tooltip" id={id} role="tooltip" data-open={open} style={{left:position.left,top:position.top}}>{text}</span>
  </span>;
 }
 export function FieldTitle({id,label,text}:{id:string;label:string;text:string}){
