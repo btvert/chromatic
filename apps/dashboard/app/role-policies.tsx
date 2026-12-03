@@ -55,6 +55,7 @@ export default function RolePolicies({guild,roles,policies}:{guild:string;roles:
  const [query,setQuery]=useState('');
  const saved=new Map(policies.map(policy=>[policy.role_id,policy]));
  const visible=roles.filter(role=>saved.has(role.id)||drafts.includes(role.id));
+ const permitted=roles.filter(role=>saved.get(role.id)?.allowed===true).length;
  const available=roles.filter(role=>!saved.has(role.id)&&!drafts.includes(role.id));
  const matches=available.filter(role=>role.name.toLowerCase().includes(query.trim().toLowerCase()));
  const discard=(id:string)=>setDrafts(previous=>previous.filter(value=>value!==id));
@@ -64,6 +65,7 @@ export default function RolePolicies({guild,roles,policies}:{guild:string;roles:
   setOpen(false);
  }
  return <div className="role-policies">
+  <p className="setting-count" aria-live="polite">{permitted} permitted {permitted===1?'role':'roles'} · {roles.filter(role=>saved.get(role.id)?.allowed===false).length} denied</p>
   <div className="role-picker" onKeyDown={event=>{if(event.key==='Escape'){setOpen(false);setQuery('');event.currentTarget.querySelector('button')?.focus();}}}>
    <button type="button" className="role-picker-trigger" aria-expanded={open} aria-controls="role-picker-options" disabled={!available.length} onClick={()=>{setOpen(!open);setQuery('');}}>
     <span className="role-picker-plus" aria-hidden="true">+</span><span>{available.length?'Select a role to add':'All roles have been added'}</span><span className="role-picker-count">{visible.length} added</span><span aria-hidden="true">⌄</span>
