@@ -19,3 +19,7 @@ npm run start -w @chromatic/bot
 Run bot and dashboard in separate terminals. Generate/commit package-lock.json before reproducible CI/Docker release; use npm ci thereafter. Keep preview mode until authorized beta. Docker: `docker compose up -d --build` for the bot after lockfile exists. See docs/m6-release.md for staging, provider setup, backup, rollback, and deployment gates.
 
 All inference uses the selected user's or guild's provider key, no silent fallback. Memory optional, five turns / 24 hours; 30-day usage metadata. No subscriptions or funded inference enabled. See draft [privacy](docs/privacy.md) and [terms](docs/terms.md). Provider API charges are separate from chromatic. Licensed AGPL-3.0-only; see LICENSE.
+
+### Website routes
+
+The public website is at `/`; sign in with Discord to access `/dashboard` for personal and server settings. The public Invite to server link opens Discord's installation flow without a dashboard session, using the existing least-privilege bot scopes and permissions. Installation does not bypass preview/beta runtime restrictions. `/privacy` and `/terms` are public; the expanded hosted terms remain a prelaunch gate.
