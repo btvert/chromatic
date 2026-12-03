@@ -2,6 +2,7 @@
 import {authorize,channels,credential,db,me,logout,roles,rpc,memberships,readCredential} from '../lib/server';
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
+import {dashboardPath} from '../lib/routes';
 import {limits,namedInteger,validateSettingsChoices,SettingsValidationError} from '../lib/settings-validation';
 import {isProvider,validModel,validateCredential,type ProviderId} from '../../../packages/providers/catalog';
 import {discoverModels} from '../../../packages/providers/direct';
@@ -15,7 +16,7 @@ export async function personal(f:FormData){
  await db('user_settings',{on_conflict:'user_id'},'POST',{user_id:u.id,preferred_funding:preferred});
  const rows=await db<{preferred_funding:string|null}[]>('user_settings',{user_id:'eq.'+u.id,select:'preferred_funding'});
  if(rows.length!==1||rows[0].preferred_funding!==preferred)throw new Error('Preference save not confirmed');
- revalidatePath('/');
+ revalidatePath(dashboardPath);
 }
 export async function savePersonalPreference(_prev:{ok:boolean;message:string},f:FormData):Promise<{ok:boolean;message:string}>{
  try{await personal(f);return {ok:true,message:'Preference saved.'};}catch{return {ok:false,message:'Unable to confirm the preference was saved. Retry or refresh to check the saved value.'};}
@@ -56,7 +57,7 @@ export async function server(f:FormData){
    await db('role_policies',{on_conflict:'guild_id,role_id'},'POST',{guild_id:id,role_id:role,allowed:mode==='allow',requests_per_minute:rpm});
   }
  }else throw new Error('Invalid action');
- revalidatePath('/');
+ revalidatePath(dashboardPath);
 }
 
 
@@ -69,7 +70,7 @@ export async function saveMemory(_previous:{ok:boolean;message:string},f:FormDat
   if(mode==='on'&&!(await memberships()).some(g=>g.id===guild))return {ok:false,message:'You must be a member of this server to opt in.'};
   const ok=await rpc<boolean>('m5_memory',{p_user:u.id,p_guild:guild||null,p_channel:null,p_action:mode});
   if(!ok)return {ok:false,message:'Memory is disabled or unavailable on this server. Ask an administrator to enable “Allow members to opt in to memory” in Manage servers and save server settings, then try again.'};
-  revalidatePath('/');
+  revalidatePath(dashboardPath);
   return {ok:true,message:mode==='on'?'Memory enabled for this server.':mode==='off'?'Memory disabled and your server history deleted.':guild?'Your memory for this server was cleared.':'Your memory across all servers was cleared.'};
  }catch{
   return {ok:false,message:'Could not update memory. Check your Discord session and try again.'};
@@ -89,11 +90,11 @@ export async function providerAction(_prev:{ok:boolean;message:string;models?:st
    // Recheck permission/session after external discovery, before writing credentials.
    const current=await me();if(current.id!==u.id)throw new Error('Identity changed');if(guild)await authorize(guild);
    await db(guild?'guild_settings':'user_settings',{on_conflict:guild?'guild_id':'user_id'},'POST',guild?{guild_id:id}:{user_id:id});
-   await credential(scope,id,c.apiKey,p,c.workspaceId);revalidatePath('/');
+   await credential(scope,id,c.apiKey,p,c.workspaceId);revalidatePath(dashboardPath);
    return {ok:true,message:'Credential verified and saved.',models:available};
   }
   if(mode==='discover'){const available=await discoverModels(p,await readCredential(scope,id,p));return {ok:true,message:available.length?'Supported models returned by the provider.':'No supported models found.',models:available};}
-  if(mode==='delete'){await credential(scope,id,null,p);revalidatePath('/');return {ok:true,message:'Credential deleted.'};}
+  if(mode==='delete'){await credential(scope,id,null,p);revalidatePath(dashboardPath);return {ok:true,message:'Credential deleted.'};}
   return {ok:false,message:'Invalid provider action.'};
  }catch{return {ok:false,message:'Provider operation failed. Verify your key, workspace, permissions and provider availability.'};}
 }
@@ -110,7 +111,7 @@ export async function clearGuildMemory(_prev:{ok:boolean;message:string},f:FormD
  try{
   const guild=String(f.get('guild')??'');await authorize(guild);
   if(!await rpc<boolean>('m5_clear_guild',{p_guild:guild}))throw new Error('Memory clear failed');
-  revalidatePath('/');
+  revalidatePath(dashboardPath);
   return {ok:true,message:'Saved conversation history for this server was cleared. System instructions and memory preferences were not changed.'};
  }catch{return {ok:false,message:'Unable to clear server conversation memory.'};}
 }
@@ -123,7 +124,7 @@ export async function clearGuildInstructions(_prev:{ok:boolean;message:string},f
   await db('guild_settings',{guild_id:'eq.'+guild},'PATCH',{system_instructions:''});
   const saved=await db<{system_instructions:string}[]>('guild_settings',{guild_id:'eq.'+guild,select:'system_instructions'});
   if(saved.length!==1||saved[0].system_instructions!=='')throw new Error('Instruction reset not confirmed');
-  revalidatePath('/');
+  revalidatePath(dashboardPath);
   return {ok:true,message:'Saved system instructions cleared. Conversation memory and other settings were not changed.'};
  }catch{return {ok:false,message:'Unable to confirm system instructions were cleared. Refresh and try again.'};}
 }
