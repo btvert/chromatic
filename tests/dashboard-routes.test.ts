@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {dashboardPath,workspaceUrl,inviteUrl} from '../apps/dashboard/lib/routes.ts';
+
+test('workspace links preserve guild, usage period and section on the dedicated route',()=>{
+ assert.equal(workspaceUrl(),dashboardPath);
+ assert.equal(workspaceUrl('1234567890'),'/dashboard?guild=1234567890');
+ assert.equal(workspaceUrl('1234567890',7,'usage'),'/dashboard?guild=1234567890&days=7#usage');
+ assert.equal(workspaceUrl(undefined,30,'usage'),'/dashboard?days=30#usage');
+ assert.equal(workspaceUrl(undefined,undefined,'credentials'),'/dashboard#credentials');
+ assert.equal(workspaceUrl('x&days=7',undefined,'usage'),'/dashboard?guild=x%26days%3D7#usage');
+});
+test('public installation uses Discord bot scopes and existing minimum permissions, without login scope',()=>{
+ const url=new URL(inviteUrl('1234567890')!);
+ assert.equal(url.origin,'https://discord.com');
+ assert.equal(url.pathname,'/oauth2/authorize');
+ assert.equal(url.searchParams.get('client_id'),'1234567890');
+ assert.equal(url.searchParams.get('scope'),'bot applications.commands');
+ assert.equal(url.searchParams.get('permissions'),'68608');
+ assert.equal(Number(url.searchParams.get('permissions'))&8,0);
+ for(const field of ['guild_id','disable_guild_select','redirect_uri','state','client_secret','response_type'])assert.equal(url.searchParams.has(field),false);
+ const fixed=new URL(inviteUrl('1234567890','9876543210')!);
+ assert.equal(fixed.searchParams.get('guild_id'),'9876543210');
+ assert.equal(fixed.searchParams.get('disable_guild_select'),'true');
+ assert.equal(inviteUrl(undefined),null);
+ assert.equal(inviteUrl('bad'),null);
+ assert.equal(inviteUrl('1234567890','bad'),null);
+});
