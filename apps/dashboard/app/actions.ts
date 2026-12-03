@@ -2,7 +2,7 @@
 import {authorize,channels,credential,db,me,logout,roles,rpc,memberships,readCredential} from '../lib/server';
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
-import {integerField} from '../../../packages/rate-limits/index';
+import {limits,namedInteger,validateSettingsChoices,SettingsValidationError} from '../lib/settings-validation';
 import {isProvider,validModel,validateCredential,type ProviderId} from '../../../packages/providers/catalog';
 import {discoverModels} from '../../../packages/providers/direct';
 function provider(f:FormData):ProviderId{const p=f.get('provider')??'openai';if(!isProvider(p))throw new Error('Invalid provider');return p;}
@@ -20,12 +20,45 @@ export async function personal(f:FormData){
 export async function savePersonalPreference(_prev:{ok:boolean;message:string},f:FormData):Promise<{ok:boolean;message:string}>{
  try{await personal(f);return {ok:true,message:'Preference saved.'};}catch{return {ok:false,message:'Unable to confirm the preference was saved. Retry or refresh to check the saved value.'};}
 }
-export async function server(f:FormData){const id=String(f.get('guild')??'');const action=f.get('action');if(action==='settings'){const [p,model]=String(f.get('model')??'').split(':');const prefix=String(f.get('prefix')??'');const allowedModels=f.getAll('allowed_model').map(String);if(!isProvider(p)||!validModel(p,model)||allowedModels.some(x=>{const [p,m]=x.split(':');return !validModel(p,m)||x!==p+':'+m;})||!prefix.trim()||prefix.length>32)throw new Error('Invalid settings');const ids=f.getAll('channel').map(String);const valid=await channels(id);if(ids.some(x=>!valid.some(c=>c.id===x)))throw new Error('Invalid channel');const mode=String(f.get('allowed_funding')??'');const instructions=String(f.get('instructions')??'');if(!['both','personal','guild'].includes(mode)||Buffer.byteLength(instructions,'utf8')>4096)throw new Error('Invalid memory or funding configuration');const defaultFunding=funding(f.get('funding'));if(mode!=='both'&&mode!==defaultFunding)throw new Error('Default funding is not permitted');const submitted={model,provider:p,allowed_models:allowedModels,prefix,allowed_funding:mode,memory_enabled:f.get('memory_enabled')==='on',system_instructions:instructions,context_limit:integerField(f.get('context_limit'),256,8192),enabled:f.get('enabled')==='on',allowed_channels:ids,funding_source:funding(f.get('funding')),input_limit:integerField(f.get('input_limit'),256,8192),output_limit:integerField(f.get('output_limit'),1,1024),cooldown_seconds:integerField(f.get('cooldown_seconds'),2,300),user_rpm:integerField(f.get('user_rpm'),1,30),guild_rpm:integerField(f.get('guild_rpm'),1,120),guild_concurrency:integerField(f.get('guild_concurrency'),1,8),user_daily_tokens:integerField(f.get('user_daily_tokens'),1024,200000),guild_daily_tokens:integerField(f.get('guild_daily_tokens'),1024,1000000)};
- const ok=await rpc<boolean>('m6_settings',{p_guild:id,p_settings:submitted});
- if(!ok)throw new Error('Settings save not confirmed');
- const saved=await db<Record<string,unknown>[]>('guild_settings',{guild_id:'eq.'+id,select:Object.keys(submitted).join(',')});
- if(saved.length!==1||Object.entries(submitted).some(([name,value])=>JSON.stringify(saved[0][name])!==JSON.stringify(value)))throw new Error('Settings save not confirmed');
- }else if(action==='clear_memory'){await authorize(id);if(!await rpc<boolean>('m5_clear_guild',{p_guild:id}))throw new Error('Memory clear failed');}else if(action==='role'){const role=String(f.get('role')??''),mode=f.get('mode');if(!/^\d{1,20}$/.test(role)||!(await roles(id)).some(r=>r.id===role))throw new Error('Invalid role');if(mode==='none')await db('role_policies',{guild_id:'eq.'+id,role_id:'eq.'+role},'DELETE');else{if(mode!=='allow'&&mode!=='deny')throw new Error('Invalid role policy');const raw=f.get('role_rpm');const rpm=raw===''?null:integerField(raw,1,120);await db('guild_settings',{on_conflict:'guild_id'},'POST',{guild_id:id});await db('role_policies',{on_conflict:'guild_id,role_id'},'POST',{guild_id:id,role_id:role,allowed:mode==='allow',requests_per_minute:mode==='allow'?rpm:null});}}else throw new Error('Invalid action');revalidatePath('/');}
+export async function server(f:FormData){
+ const id=String(f.get('guild')??'');const action=f.get('action');
+ if(action==='settings'){
+  // Verify live administrator access before any settings write.
+  const valid=await channels(id);
+  const pair=String(f.get('model')??'');const [p,model]=pair.split(':');
+  if(!isProvider(p)||!validModel(p,model)||pair!==p+':'+model)throw new SettingsValidationError('Select a supported default model.');
+  const allowedModels=[...new Set(f.getAll('allowed_model').map(String))];
+  if(allowedModels.some(x=>{const [provider,m]=x.split(':');return !validModel(provider,m)||x!==provider+':'+m;}))throw new SettingsValidationError('Select only supported optional models.');
+  const prefix=String(f.get('prefix')??'');
+  if(!prefix.trim()||prefix.length>32)throw new SettingsValidationError('Prefix must contain between 1 and 32 characters.');
+  const ids=[...new Set(f.getAll('channel').map(String))];
+  if(ids.some(x=>!valid.some(c=>c.id===x)))throw new SettingsValidationError('A selected channel is no longer available. Refresh the channel list.');
+  const mode=String(f.get('allowed_funding')??'');const payer=f.get('funding');
+  const enabled=f.get('enabled')==='on';
+  validateSettingsChoices(enabled,ids,mode,payer);
+  const instructions=String(f.get('instructions')??'');
+  if(Buffer.byteLength(instructions,'utf8')>4096)throw new SettingsValidationError('System instructions must not exceed 4,096 UTF-8 bytes.');
+  const submitted={model,provider:p,allowed_models:allowedModels,prefix,allowed_funding:mode,memory_enabled:f.get('memory_enabled')==='on',system_instructions:instructions,context_limit:namedInteger(f.get('context_limit'),256,8192,'Context budget'),enabled,allowed_channels:ids,funding_source:funding(payer),...Object.fromEntries(limits.map(([name,label,min,max])=>[name,namedInteger(f.get(name),min,max,label)]))};
+  const ok=await rpc<boolean>('m6_settings',{p_guild:id,p_settings:submitted});
+  if(!ok)throw new Error('Settings save not confirmed');
+  const saved=await db<Record<string,unknown>[]>('guild_settings',{guild_id:'eq.'+id,select:Object.keys(submitted).join(',')});
+  if(saved.length!==1||Object.entries(submitted).some(([name,value])=>JSON.stringify(saved[0][name])!==JSON.stringify(value)))throw new Error('Settings save not confirmed');
+ }else if(action==='clear_memory'){
+  await authorize(id);if(!await rpc<boolean>('m5_clear_guild',{p_guild:id}))throw new Error('Memory clear failed');
+ }else if(action==='role'){
+  const role=String(f.get('role')??''),mode=f.get('mode');
+  if(!/^\d{1,20}$/.test(role)||!(await roles(id)).some(r=>r.id===role))throw new Error('Invalid role');
+  if(mode==='none')await db('role_policies',{guild_id:'eq.'+id,role_id:'eq.'+role},'DELETE');
+  else{
+   if(mode!=='allow'&&mode!=='deny')throw new SettingsValidationError('Select Allow or Deny for this role.');
+   const raw=f.get('role_rpm');const rpm=raw===''||mode==='deny'?null:namedInteger(raw,1,120,'Role requests/minute');
+   await db('guild_settings',{on_conflict:'guild_id'},'POST',{guild_id:id});
+   await db('role_policies',{on_conflict:'guild_id,role_id'},'POST',{guild_id:id,role_id:role,allowed:mode==='allow',requests_per_minute:rpm});
+  }
+ }else throw new Error('Invalid action');
+ revalidatePath('/');
+}
+
 
 export async function saveMemory(_previous:{ok:boolean;message:string},f:FormData):Promise<{ok:boolean;message:string}>{
  const mode=f.get('mode'),guild=String(f.get('guild')??'');
@@ -70,7 +103,7 @@ export async function deleteAccount(_prev:{ok:boolean;message:string},f:FormData
  await logout().catch(()=>{});redirect('/');
 }
 export async function saveServerSettings(_prev:{ok:boolean;message:string},f:FormData):Promise<{ok:boolean;message:string}>{
- try{if(f.get('action')!=='settings')throw new Error('Invalid action');await server(f);return {ok:true,message:'Server settings saved.'};}catch{return {ok:false,message:'Unable to confirm settings were saved. Check that default funding is permitted, model and limits are valid, and server access is current. Retry or refresh to check saved values.'};}
+ try{if(f.get('action')!=='settings')throw new Error('Invalid action');await server(f);return {ok:true,message:'Server settings saved successfully.'};}catch(error){return {ok:false,message:error instanceof SettingsValidationError?error.message:'Unable to confirm settings were saved. Check server access and retry, or refresh to check saved values.'};}
 }
 
 export async function clearGuildMemory(_prev:{ok:boolean;message:string},f:FormData):Promise<{ok:boolean;message:string}>{
