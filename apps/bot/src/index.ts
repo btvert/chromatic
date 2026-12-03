@@ -95,10 +95,11 @@ async function autocomplete(i:AutocompleteInteraction){
      db.rows<{inference_enabled:boolean}>('service_controls',{singleton:'true'},{...opts,select:'inference_enabled'})
     ]);
     const s=settings[0];
-    if(settings.length===1&&maySuggest(s,i.channelId,roles,policies,service.length===1&&service[0].inference_enabled===true)){
+    if(settings.length===1&&maySuggest(s,i.channelId??'',roles,policies,service.length===1&&service[0].inference_enabled===true)){
      if(focused.name==='funding')choices=fundingSuggestions(s.allowed_funding,focused.value);
      else{
-      const selected=i.options.getString('funding')||null;
+      const fundingValue=i.options.get('funding')?.value;
+      const selected=typeof fundingValue==='string'&&fundingValue!==''?fundingValue:null;
       if(selected===null)choices=modelSuggestions(s,focused.value,null);
       else if(fundingPermitted(s.allowed_funding,selected)){
        const metadata=await db.rows<{provider:string;key_version:number}>('credentials',{[selected==='guild'?'guild_id':'user_id']:selected==='guild'?guild:i.user.id},{...opts,select:'provider,key_version'});
