@@ -1,21 +1,22 @@
-import {Client,GatewayIntentBits,REST,Routes,SlashCommandBuilder} from 'discord.js';
+import {Client,GatewayIntentBits,REST,Routes,SlashCommandBuilder,type AutocompleteInteraction} from 'discord.js';
 import {createServer} from 'node:http';
 import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {requireEnv} from '../../../packages/config/index.ts';
 import {ProviderError} from '../../../packages/providers/index.ts';
 import {inferDirect} from '../../../packages/providers/direct.ts';
-import {providers,models,providerNames,type ProviderId,type ProviderCredential} from '../../../packages/providers/catalog.ts';
+import {providerNames,type ProviderId,type ProviderCredential} from '../../../packages/providers/catalog.ts';
 import {modeAllows,parseMode} from '../../../packages/config/runtime.ts';
 import {Database} from './db.ts';
 import {chunks} from './policy.ts';
+import {admissionModel,fundingPermitted,fundingSuggestions,maySuggest,modelSuggestions,type SuggestionSettings,type SuggestionRole,type Suggestion} from './suggestions.ts';
 import {packTurn,unpackHistory,type StoredTurn,type Scope} from '../../../packages/encryption/memory.ts';
 const envPath=fileURLToPath(new URL('../../../.env',import.meta.url));if(existsSync(envPath))process.loadEnvFile(envPath);
 const token=requireEnv('DISCORD_BOT_TOKEN'), app=requireEnv('DISCORD_CLIENT_ID'), mode=parseMode(process.env.CHROMATIC_MODE),testGuild=process.env.CHROMATIC_TEST_GUILD_ID??'',tester=process.env.CHROMATIC_TEST_USER_ID??'';
 const betaGuilds=(process.env.CHROMATIC_BETA_GUILD_IDS??'').split(',').map(x=>x.trim()).filter(Boolean);if(mode==='preview'&&(!/^\d{1,20}$/.test(testGuild)||!/^\d{1,20}$/.test(tester)))throw new Error('Invalid preview IDs');if(mode==='beta'&&(!betaGuilds.length||betaGuilds.some(x=>!/^\d{1,20}$/.test(x))))throw new Error('Invalid beta allowlist');
 const prefixEnabled=process.env.CHROMATIC_PREFIX_ENABLED!=='false'&&mode==='preview'||process.env.CHROMATIC_PREFIX_ENABLED==='true';
 const allowed=(guild:string,user:string)=>modeAllows(mode,guild,user,testGuild,tester,betaGuilds);
-let active=0,stopping=false,lastDbSuccess=0;
+let active=0,activeSuggestions=0,stopping=false,lastDbSuccess=0;
 const secret=requireEnv('SUPABASE_SECRET_KEY'),url=requireEnv('SUPABASE_URL'),key=Buffer.from(requireEnv('CREDENTIAL_KEY_V1'),'base64');
 if(!secret.startsWith('sb_secret_')||key.length!==32||!/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(url))throw new Error('Invalid server configuration');
 const memoryKey=Buffer.from(requireEnv('MEMORY_KEY_V1'),'base64');
@@ -67,10 +68,51 @@ async function infer(request:string,guild:string,user:string,channel:string,role
  throw error;
  }finally{console.info('Inference attempt finished',{durationMs:Date.now()-started});}
 }
-const command=new SlashCommandBuilder().setName('ask').setDescription('Ask chromatic').addStringOption(o=>o.setName('prompt').setDescription('Your question').setRequired(true).setMaxLength(4000)).addStringOption(o=>o.setName('funding').setDescription('Choose whose API key to use').addChoices({name:'Personal',value:'personal'},{name:'Server',value:'guild'})).addStringOption(o=>o.setName('model').setDescription('Optional server-permitted model').addChoices(...providers.flatMap(p=>models[p].map(m=>({name:providerNames[p]+' / '+m,value:p+':'+m})))));
+const command=new SlashCommandBuilder().setName('ask').setDescription('Ask chromatic').addStringOption(o=>o.setName('prompt').setDescription('Your question').setRequired(true).setMaxLength(4000)).addStringOption(o=>o.setName('funding').setDescription('Choose a permitted API key source').setAutocomplete(true).setMaxLength(16)).addStringOption(o=>o.setName('model').setDescription('Choose the server default or an allowed model').setAutocomplete(true).setMaxLength(100));
 const memoryCommand=new SlashCommandBuilder().setName('memory').setDescription('Manage your optional conversation memory').addStringOption(o=>o.setName('mode').setDescription('Memory preference for this server').setRequired(true).addChoices({name:'On',value:'on'},{name:'Off',value:'off'}));
 const resetCommand=new SlashCommandBuilder().setName('reset').setDescription('Clear your conversation memory in this channel');
+// Autocomplete reads only current policy and, when selected, the payer's provider metadata.
+async function autocomplete(i:AutocompleteInteraction){
+ if(i.commandName!=='ask')return;
+ const guild=i.guildId;
+ if(!guild||!allowed(guild,i.user.id)||stopping||process.env.CHROMATIC_INFERENCE_DISABLED==='true'||activeSuggestions>=8){
+  await i.respond([]).catch(()=>{});return;
+ }
+ activeSuggestions++;
+ let choices:Suggestion[]=[];
+ try{
+  const focused=i.options.getFocused(true);
+  if(focused.name==='funding'||focused.name==='model'){
+   const memberRoles=i.inCachedGuild()?[...i.member.roles.cache.keys()]:i.inRawGuild()?i.member.roles:null;
+   if(memberRoles){
+    const roles=[...new Set([guild,...memberRoles])];
+    // Discord requires a prompt response; share a short deadline across all reads.
+    const signal=AbortSignal.timeout(1700);
+    const opts={signal,quiet:true};
+    const [settings,policies,service]=await Promise.all([
+     db.rows<SuggestionSettings>('guild_settings',{guild_id:guild},{...opts,select:'enabled,allowed_channels,allowed_funding,provider,model,allowed_models'}),
+     db.rows<SuggestionRole>('role_policies',{guild_id:guild},{...opts,select:'role_id,allowed'}),
+     db.rows<{inference_enabled:boolean}>('service_controls',{singleton:'true'},{...opts,select:'inference_enabled'})
+    ]);
+    const s=settings[0];
+    if(settings.length===1&&maySuggest(s,i.channelId,roles,policies,service.length===1&&service[0].inference_enabled===true)){
+     if(focused.name==='funding')choices=fundingSuggestions(s.allowed_funding,focused.value);
+     else{
+      const selected=i.options.getString('funding')||null;
+      if(selected===null)choices=modelSuggestions(s,focused.value,null);
+      else if(fundingPermitted(s.allowed_funding,selected)){
+       const metadata=await db.rows<{provider:string;key_version:number}>('credentials',{[selected==='guild'?'guild_id':'user_id']:selected==='guild'?guild:i.user.id},{...opts,select:'provider,key_version'});
+       choices=modelSuggestions(s,focused.value,selected,new Set(metadata.filter(row=>row.key_version===1).map(row=>row.provider)));
+      }
+     }
+    }
+   }
+  }
+ }catch(error){failure('command autocomplete',error);choices=[];}
+ try{await i.respond(stopping?[]:choices);}catch(error){failure('autocomplete response',error);}finally{activeSuggestions--;}
+}
 client.on('interactionCreate',async i=>{
+ if(i.isAutocomplete()){await autocomplete(i);return;}
  if(!i.isChatInputCommand()||!i.guildId||!allowed(i.guildId,i.user.id)||stopping)return;
  const guild=i.guildId;
  if(active>=32){await i.reply({content:'Service busy. Try again shortly.',flags:64}).catch(()=>{});return;}active++;
@@ -80,7 +122,7 @@ client.on('interactionCreate',async i=>{
  }
  if(i.commandName!=='ask')return;
  let stage='interaction defer/member lookup';const started=Date.now();
- try{await i.deferReply();const member=await i.guild!.members.fetch({user:i.user.id,force:true});stage='inference';const answer=await infer('i:'+i.id,guild,i.user.id,i.channelId,[...member.roles.cache.keys()],i.options.getString('prompt',true),i.options.getString('funding'),i.options.getString('model'));stage='Discord delivery';const parts=chunks(answer);await i.editReply({content:parts[0],allowedMentions:mentions});for(const part of parts.slice(1))await i.followUp({content:part,allowedMentions:mentions});console.info('Discord response delivered',{durationMs:Date.now()-started});}catch(error){failure(stage,error);if(i.deferred)await i.editReply({content:userError(error),allowedMentions:mentions}).catch(()=>{});}
+ try{await i.deferReply();const member=await i.guild!.members.fetch({user:i.user.id,force:true});stage='inference';const answer=await infer('i:'+i.id,guild,i.user.id,i.channelId,[...member.roles.cache.keys()],i.options.getString('prompt',true),i.options.getString('funding'),admissionModel(i.options.getString('model')));stage='Discord delivery';const parts=chunks(answer);await i.editReply({content:parts[0],allowedMentions:mentions});for(const part of parts.slice(1))await i.followUp({content:part,allowedMentions:mentions});console.info('Discord response delivered',{durationMs:Date.now()-started});}catch(error){failure(stage,error);if(i.deferred)await i.editReply({content:userError(error),allowedMentions:mentions}).catch(()=>{});}
  }finally{active--;}
 });
 client.on('messageCreate',async m=>{
