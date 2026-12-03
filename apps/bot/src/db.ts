@@ -5,10 +5,11 @@ export class Database {
  private secret:string;
  private key:Buffer;
  constructor(url:string,secret:string,key:Buffer){this.url=url;this.secret=secret;this.key=key;}
- async rows<T>(table:string,filters:Record<string,string>):Promise<T[]>{
+ async rows<T>(table:string,filters:Record<string,string>,options:{select?:string;signal?:AbortSignal;quiet?:boolean}={}):Promise<T[]>{
  const url=new URL('/rest/v1/'+table,this.url);for(const [k,v] of Object.entries(filters))url.searchParams.set(k,'eq.'+v);
- const res=await fetch(url,{headers:{apikey:this.secret},signal:AbortSignal.timeout(10000)});
- console.info('Database response',{table,status:res.status});
+ if(options.select)url.searchParams.set('select',options.select);
+ const res=await fetch(url,{headers:{apikey:this.secret},signal:options.signal??AbortSignal.timeout(10000)});
+ if(!options.quiet)console.info('Database response',{table,status:res.status});
  if(!res.ok)throw new Error('Database unavailable');return await res.json() as T[];
  }
  async rpc<T>(name:'m6_reserve'|'m6_finish'|'m5_memory'|'m6_cleanup'|'m6_uninstall',body:Record<string,unknown>):Promise<T>{
