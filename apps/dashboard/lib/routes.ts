@@ -14,7 +14,7 @@ export function workspaceUrl(guild?:string,days?:string|number,section?:string){
 export function inviteUrl(clientId:string|undefined,guild?:string):string|null{
  if(!clientId||!/^\d{1,20}$/.test(clientId))return null;
  if(guild&&!/^\d{1,20}$/.test(guild))return null;
- const q=new URLSearchParams({client_id:clientId,scope:'bot applications.commands',permissions:'68608'});
+ const q=new URLSearchParams({client_id:clientId,scope:'bot applications.commands',permissions:'274877975552'});
  if(guild){q.set('guild_id',guild);q.set('disable_guild_select','true');}
  return 'https://discord.com/oauth2/authorize?'+q.toString();
 }

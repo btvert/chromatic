@@ -39,7 +39,9 @@ export async function server(f:FormData){
   validateSettingsChoices(enabled,ids,mode,payer);
   const instructions=String(f.get('instructions')??'');
   if(Buffer.byteLength(instructions,'utf8')>4096)throw new SettingsValidationError('System instructions must not exceed 4,096 UTF-8 bytes.');
-  const submitted={model,provider:p,allowed_models:allowedModels,prefix,allowed_funding:mode,memory_enabled:f.get('memory_enabled')==='on',system_instructions:instructions,context_limit:namedInteger(f.get('context_limit'),256,8192,'Context budget'),enabled,allowed_channels:ids,funding_source:funding(payer),...Object.fromEntries(limits.map(([name,label,min,max])=>[name,namedInteger(f.get(name),min,max,label)]))};
+  const threadMode=f.get('thread_mode');
+  if(threadMode!==null&&!['channel','both','threads'].includes(String(threadMode)))throw new SettingsValidationError('Invalid thread mode.');
+  const submitted={...(threadMode!==null?{thread_mode:String(threadMode)}:{}),model,provider:p,allowed_models:allowedModels,prefix,allowed_funding:mode,memory_enabled:f.get('memory_enabled')==='on',system_instructions:instructions,context_limit:namedInteger(f.get('context_limit'),256,8192,'Context budget'),enabled,allowed_channels:ids,funding_source:funding(payer),...Object.fromEntries(limits.map(([name,label,min,max])=>[name,namedInteger(f.get(name),min,max,label)]))};
   const ok=await rpc<boolean>('m6_settings',{p_guild:id,p_settings:submitted});
   if(!ok)throw new Error('Settings save not confirmed');
   const saved=await db<Record<string,unknown>[]>('guild_settings',{guild_id:'eq.'+id,select:Object.keys(submitted).join(',')});

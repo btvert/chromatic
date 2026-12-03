@@ -16,8 +16,9 @@ test('public installation uses Discord bot scopes and existing minimum permissio
  assert.equal(url.pathname,'/oauth2/authorize');
  assert.equal(url.searchParams.get('client_id'),'1234567890');
  assert.equal(url.searchParams.get('scope'),'bot applications.commands');
- assert.equal(url.searchParams.get('permissions'),'68608');
- assert.equal(Number(url.searchParams.get('permissions'))&8,0);
+ assert.equal(url.searchParams.get('permissions'),'274877975552');
+ assert.equal(BigInt(url.searchParams.get('permissions')!)&8n,0n);
+ assert.equal(BigInt(url.searchParams.get('permissions')!)&(1n<<38n),1n<<38n);
  for(const field of ['guild_id','disable_guild_select','redirect_uri','state','client_secret','response_type'])assert.equal(url.searchParams.has(field),false);
  const fixed=new URL(inviteUrl('1234567890','9876543210')!);
  assert.equal(fixed.searchParams.get('guild_id'),'9876543210');

@@ -27,3 +27,7 @@ The public website is at `/`; sign in with Discord to access `/dashboard` for pe
 ## Repository and development workflow
 
 Canonical source: https://github.com/chromatic-bots/chromatic. Intended official website: https://chromatic.bot. The Discord production OAuth callback is `https://chromatic.bot/auth/callback` when the production dashboard origin is configured accordingly; local development uses a separate Discord application and isolated credentials/database. See [contributing](CONTRIBUTING.md) and [roadmap](PROJECT.md). Main is production; develop on dev via reviewed feature/fix branches and passing CI. Do not share production credentials with preview deployments or enable public inference until the M6 gates pass.
+
+## Discord command experience (M6.5 release candidate)
+
+See [command reference](docs/commands.md) and the public /commands page. Run /help or /setup for onboarding; routine administration uses /config and diagnostics. Apply the M6.5 migration and execute the SQL smoke tests in isolated staging before restarting the bot. Existing installations need Send Messages in Threads for enabled thread access. Do not enable public mode solely because the source is committed. The official support invite is configured through CHROMATIC_SUPPORT_URL.

@@ -1,4 +1,4 @@
-import {Client,GatewayIntentBits,REST,Routes,SlashCommandBuilder,type AutocompleteInteraction} from 'discord.js';
+import {Client,GatewayIntentBits,REST,Routes,SlashCommandBuilder,type AutocompleteInteraction,ActivityType,InteractionContextType} from 'discord.js';
 import {createServer} from 'node:http';
 import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
@@ -8,6 +8,8 @@ import {inferDirect} from '../../../packages/providers/direct.ts';
 import {providerNames,type ProviderId,type ProviderCredential} from '../../../packages/providers/catalog.ts';
 import {modeAllows,parseMode} from '../../../packages/config/runtime.ts';
 import {Database} from './db.ts';
+import {extraCommands} from './commands/catalog.ts';
+import {handleExtra,handleHelpSelect} from './commands/experience.ts';
 import {chunks} from './policy.ts';
 import {admissionModel,fundingPermitted,fundingSuggestions,maySuggest,modelSuggestions,type SuggestionSettings,type SuggestionRole,type Suggestion} from './suggestions.ts';
 import {packTurn,unpackHistory,type StoredTurn,type Scope} from '../../../packages/encryption/memory.ts';
@@ -22,7 +24,7 @@ if(!secret.startsWith('sb_secret_')||key.length!==32||!/^https:\/\/[a-z0-9]+\.su
 const memoryKey=Buffer.from(requireEnv('MEMORY_KEY_V1'),'base64');
 if(memoryKey.length!==32||memoryKey.equals(key))throw new Error('Invalid or reused memory encryption key');
 const db=new Database(url,secret,key);
-type Settings={enabled:boolean;model:string|null;prefix:string;allowed_channels:string[];system_instructions:string;input_limit:number;output_limit:number;cooldown_seconds:number;funding_source:string|null};
+type Settings={enabled:boolean;model:string|null;prefix:string;allowed_channels:string[];system_instructions:string;input_limit:number;output_limit:number;cooldown_seconds:number;funding_source:string|null;thread_mode?:string};
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,...(prefixEnabled?[GatewayIntentBits.MessageContent]:[])]});
 const mentions={parse:[] as never[],repliedUser:false};
 type Admission={ok:false;reason:string}|{ok:true;model:string;provider:ProviderId;instructions:string;output_limit:number;funding:'personal'|'guild';reserved_tokens:number;history:StoredTurn[];remember:boolean};
@@ -33,18 +35,18 @@ function failure(stage:string,error:unknown){
 }
 async function settings(guild:string){return (await db.rows<Settings>('guild_settings',{guild_id:guild}))[0];}
 class RequestError extends Error{}
-const denied:Record<string,string>={channel_or_guild:'The bot is disabled or this channel is not permitted.',role:'Your roles do not permit this request.',input_limit:'Your input exceeds the configured context budget.',funding:'This funding source is not permitted or configured.',cooldown:'Please wait for your cooldown to finish.',user_rate:'Your request rate limit has been reached.',role_rate:'A role request rate limit has been reached.',rate:'The server or service request limit has been reached.',concurrency:'An active request already occupies the available capacity.',token_budget:'The configured token budget has been reached.',duplicate:'This request was already handled.',stale:'This request is too old.',model:'This model is not permitted or available.',service_disabled:'Inference is temporarily disabled by the service operator.'};
+const denied:Record<string,string>={not_configured:'This server is not configured. Ask a manager to run /setup.',guild_disabled:'AI inference is disabled on this server. Ask a manager to run /setup.',channel:'This channel or thread is not permitted. Use /status or ask a manager.',channel_or_guild:'Check /status or ask a manager to run /setup.',role:'Your roles do not permit this request.',input_limit:'Your input exceeds the configured context budget.',funding:'This funding source is not permitted or configured.',cooldown:'Please wait for your cooldown to finish.',user_rate:'Your request rate limit has been reached.',role_rate:'A role request rate limit has been reached.',rate:'The server or service request limit has been reached.',concurrency:'An active request already occupies the available capacity.',token_budget:'The configured token budget has been reached.',duplicate:'This request was already handled.',stale:'This request is too old.',model:'This model is not permitted or available.',service_disabled:'Inference is temporarily disabled by the service operator.'};
 const providerMessages:Record<string,string>={key:'The selected API key was rejected. Update it in the dashboard.',balance:'The selected API account has insufficient credits.',throttle:'The provider is rate limiting requests. Try again later.',timeout:'The provider timed out. The request may still have incurred usage.',model:'The selected model is unavailable for this key.',provider:'The provider request failed.',usage:'The provider returned an incomplete response.'};
 function userError(e:unknown){return e instanceof RequestError?e.message:e instanceof ProviderError?providerMessages[e.code]:'Request unavailable. Check configuration or try again.';}
 async function finish(body:Record<string,unknown>){
  // Reconciliation is idempotent: repeat the identical payload once if the response was lost.
  try{return await db.rpc<boolean>('m6_finish',body);}catch{return await db.rpc<boolean>('m6_finish',body);}
 }
-async function infer(request:string,guild:string,user:string,channel:string,roles:string[],prompt:string,source:string|null,choice:string|null=null){
+async function infer(request:string,guild:string,user:string,channel:string,roles:string[],prompt:string,source:string|null,choice:string|null=null,parent:string|null=null,privateReply=false){
  if(stopping||process.env.CHROMATIC_INFERENCE_DISABLED==='true'||!allowed(guild,user)||!prompt.trim()||Buffer.byteLength(prompt,'utf8')>4096)throw new RequestError('Request unavailable or prompt too long.');
  const started=Date.now();let stage='quota admission',reserved=false,dispatched=false;let settlement:Record<string,unknown>|null=null;
  try{
- const a=await db.rpc<Admission>('m6_reserve',{p_request:request,p_guild:guild,p_user:user,p_channel:channel,p_roles:roles,p_prompt_bytes:Buffer.byteLength(prompt,'utf8'),p_funding:source,p_choice:choice});
+ const a=await db.rpc<Admission>('m65_reserve',{p_request:request,p_guild:guild,p_user:user,p_channel:channel,p_roles:roles,p_prompt_bytes:Buffer.byteLength(prompt,'utf8'),p_funding:source,p_choice:choice,p_parent:parent,p_private:privateReply});
  if(!a.ok)throw new RequestError(denied[a.reason]??'Request denied.');
  reserved=true;
  const scope:Scope={guild,channel,user,funding:a.funding,provider:a.provider};
@@ -52,7 +54,7 @@ async function infer(request:string,guild:string,user:string,channel:string,role
  const fullBudget=Buffer.byteLength(prompt,'utf8')+Buffer.byteLength(a.instructions,'utf8')+128+a.history.reduce((sum,t)=>sum+t.byte_budget,0)+a.output_limit;
  if(fullBudget!==a.reserved_tokens||fullBudget>8192)throw new Error('Invalid reservation');
  stage='credential retrieval';let credential:ProviderCredential;
- try{credential=await db.credential(a.funding,a.funding==='guild'?guild:user,a.provider);}catch{throw new RequestError('The selected API key is unavailable. Configure it in the dashboard.');}
+ try{credential=await db.credential(a.funding,a.funding==='guild'?guild:user,a.provider);}catch{throw new RequestError('The selected API key is unavailable. Use /keys for personal keys or ask a server manager to configure a server key.');}
  if(Date.now()-started>20000)throw new RequestError('Request admission expired. Try again.');
  stage='provider inference';dispatched=true;
  const result=await inferDirect(a.provider,credential,a.model,prompt,a.instructions,a.output_limit,history);
@@ -68,12 +70,12 @@ async function infer(request:string,guild:string,user:string,channel:string,role
  throw error;
  }finally{console.info('Inference attempt finished',{durationMs:Date.now()-started});}
 }
-const command=new SlashCommandBuilder().setName('ask').setDescription('Ask chromatic').addStringOption(o=>o.setName('prompt').setDescription('Your question').setRequired(true).setMaxLength(4000)).addStringOption(o=>o.setName('funding').setDescription('Choose a permitted API key source').setAutocomplete(true).setMaxLength(16)).addStringOption(o=>o.setName('model').setDescription('Choose the server default or an allowed model').setAutocomplete(true).setMaxLength(100));
-const memoryCommand=new SlashCommandBuilder().setName('memory').setDescription('Manage your optional conversation memory').addStringOption(o=>o.setName('mode').setDescription('Memory preference for this server').setRequired(true).addChoices({name:'On',value:'on'},{name:'Off',value:'off'}));
-const resetCommand=new SlashCommandBuilder().setName('reset').setDescription('Clear your conversation memory in this channel');
+const command=new SlashCommandBuilder().setName('ask').setDescription('Ask chromatic').setContexts(InteractionContextType.Guild).addStringOption(o=>o.setName('prompt').setDescription('Your question').setRequired(true).setMaxLength(4000)).addStringOption(o=>o.setName('funding').setDescription('Choose a permitted API key source').setAutocomplete(true).setMaxLength(16)).addStringOption(o=>o.setName('model').setDescription('Choose the server default or an allowed model').setAutocomplete(true).setMaxLength(100)).addBooleanOption(o=>o.setName('private').setDescription('Only you see the response; no saved memory is used or stored'));
+const memoryCommand=new SlashCommandBuilder().setName('memory').setDescription('Manage your optional conversation memory').setContexts(InteractionContextType.Guild).addStringOption(o=>o.setName('mode').setDescription('Memory preference for this server').setRequired(true).addChoices({name:'On',value:'on'},{name:'Off',value:'off'},{name:'Status',value:'status'},{name:'Clear server history',value:'clear'}));
+const resetCommand=new SlashCommandBuilder().setName('reset').setDescription('Clear your conversation memory in this channel').setContexts(InteractionContextType.Guild);
 // Autocomplete reads only current policy and, when selected, the payer's provider metadata.
 async function autocomplete(i:AutocompleteInteraction){
- if(i.commandName!=='ask')return;
+ if(i.commandName!=='ask'){await i.reply({content:'Command unavailable. Use /help.',flags:64});return;}
  const guild=i.guildId;
  if(!guild||!allowed(guild,i.user.id)||stopping||process.env.CHROMATIC_INFERENCE_DISABLED==='true'||activeSuggestions>=8){
   await i.respond([]).catch(()=>{});return;
@@ -89,13 +91,15 @@ async function autocomplete(i:AutocompleteInteraction){
     // Discord requires a prompt response; share a short deadline across all reads.
     const signal=AbortSignal.timeout(1700);
     const opts={signal,quiet:true};
-    const [settings,policies,service]=await Promise.all([
-     db.rows<SuggestionSettings>('guild_settings',{guild_id:guild},{...opts,select:'enabled,allowed_channels,allowed_funding,provider,model,allowed_models'}),
+    const [settings,policies,service,ch]=await Promise.all([
+     db.rows<SuggestionSettings&{thread_mode:string}>('guild_settings',{guild_id:guild},{...opts,select:'enabled,allowed_channels,allowed_funding,provider,model,allowed_models,thread_mode'}),
      db.rows<SuggestionRole>('role_policies',{guild_id:guild},{...opts,select:'role_id,allowed'}),
-     db.rows<{inference_enabled:boolean}>('service_controls',{singleton:'true'},{...opts,select:'inference_enabled'})
+     db.rows<{inference_enabled:boolean}>('service_controls',{singleton:'true'},{...opts,select:'inference_enabled'}),
+     Promise.resolve(i.channel)
     ]);
     const s=settings[0];
-    if(settings.length===1&&maySuggest(s,i.channelId??'',roles,policies,service.length===1&&service[0].inference_enabled===true)){
+    const parent=ch?.isThread()?ch.parentId:null;
+    if(settings.length===1&&ch&&(!ch.isThread()||parent)&&(parent?s.thread_mode!=='channel':s.thread_mode!=='threads')&&maySuggest(s,parent??i.channelId??'',roles,policies,service.length===1&&service[0].inference_enabled===true)){
      if(focused.name==='funding')choices=fundingSuggestions(s.allowed_funding,focused.value);
      else{
       const fundingValue=i.options.get('funding')?.value;
@@ -112,19 +116,23 @@ async function autocomplete(i:AutocompleteInteraction){
  }catch(error){failure('command autocomplete',error);choices=[];}
  try{await i.respond(stopping?[]:choices);}catch(error){failure('autocomplete response',error);}finally{activeSuggestions--;}
 }
+const experience=()=>({db,client,app,mode,prefixEnabled,serviceDisabled:process.env.CHROMATIC_INFERENCE_DISABLED==='true'});
 client.on('interactionCreate',async i=>{
  if(i.isAutocomplete()){await autocomplete(i);return;}
- if(!i.isChatInputCommand()||!i.guildId||!allowed(i.guildId,i.user.id)||stopping)return;
+ if(!i.isChatInputCommand()&&!i.isStringSelectMenu())return;
+ if(!i.guildId||!allowed(i.guildId,i.user.id)||stopping){if(i.isRepliable())await i.reply({content:stopping?'Chromatic is restarting. Try again shortly.':'Chromatic is not available in this context during the current release mode.',flags:64}).catch(()=>{});return;}
  const guild=i.guildId;
+ if(i.isStringSelectMenu()){if(active>=32){await i.reply({content:'Service busy. Try again shortly.',flags:64}).catch(()=>{});return;}active++;try{await handleHelpSelect(i,experience());}catch(e){failure('help menu',e);if(!i.replied&&!i.deferred)await i.reply({content:'Run /help to reopen this menu.',flags:64}).catch(()=>{});}finally{active--;}return;}
  if(active>=32){await i.reply({content:'Service busy. Try again shortly.',flags:64}).catch(()=>{});return;}active++;
  try{
+ if(await handleExtra(i,experience()))return;
  if(i.commandName==='memory'||i.commandName==='reset'){
-  try{await i.deferReply({flags:64});const action=i.commandName==='reset'?'reset':i.options.getString('mode',true);const ok=await db.rpc<boolean>('m5_memory',{p_user:i.user.id,p_guild:guild,p_channel:i.channelId,p_action:action});await i.editReply(ok?(action==='on'?'Memory enabled for this server. Exchanges expire after 24 hours.':action==='off'?'Memory disabled and your server history cleared.':'Your memory in this channel was cleared.'):'Memory is not available on this server.');}catch(e){failure('memory command',e);if(i.deferred)await i.editReply('Memory update unavailable.').catch(()=>{});}return;
+  try{await i.deferReply({flags:64});const action=i.commandName==='reset'?'reset':i.options.getString('mode',true);if(action==='status'){const [s,p]=await Promise.all([db.rows<{memory_enabled:boolean}>('guild_settings',{guild_id:guild},{select:'memory_enabled'}),db.rows<{enabled:boolean}>('memory_preferences',{guild_id:guild,user_id:i.user.id},{select:'enabled'})]);await i.editReply('Server allows memory: '+Boolean(s[0]?.memory_enabled)+'\nYour opt-in: '+Boolean(p[0]?.enabled)+'\nUp to five exchanges per conversation/payer/provider, expire after 24 hours. /reset clears this conversation only; private /ask never uses memory. Discord messages are not deleted.');return;}const ok=await db.rpc<boolean>('m5_memory',{p_user:i.user.id,p_guild:guild,p_channel:i.channelId,p_action:action});await i.editReply(ok?(action==='on'?'Memory enabled for this server. Exchanges expire after 24 hours.':action==='off'?'Memory disabled and your server history cleared.':action==='clear'?'Your saved memory for this server was cleared; preference unchanged.':'Your memory in this channel was cleared.'):'Memory is not available on this server.');}catch(e){failure('memory command',e);if(i.deferred)await i.editReply('Memory update unavailable.').catch(()=>{});}return;
  }
  if(i.commandName!=='ask')return;
  let stage='interaction defer/member lookup';const started=Date.now();
- try{await i.deferReply();const member=await i.guild!.members.fetch({user:i.user.id,force:true});stage='inference';const answer=await infer('i:'+i.id,guild,i.user.id,i.channelId,[...member.roles.cache.keys()],i.options.getString('prompt',true),i.options.getString('funding'),admissionModel(i.options.getString('model')));stage='Discord delivery';const parts=chunks(answer);await i.editReply({content:parts[0],allowedMentions:mentions});for(const part of parts.slice(1))await i.followUp({content:part,allowedMentions:mentions});console.info('Discord response delivered',{durationMs:Date.now()-started});}catch(error){failure(stage,error);if(i.deferred)await i.editReply({content:userError(error),allowedMentions:mentions}).catch(()=>{});}
- }finally{active--;}
+ try{const privateReply=i.options.getBoolean('private')===true;await i.deferReply(privateReply?{flags:64}:{});const member=await i.guild!.members.fetch({user:i.user.id,force:true});const ch=await i.guild!.channels.fetch(i.channelId,{force:true});if(!ch||ch.isThread()&&!ch.parentId)throw new RequestError('Channel unavailable.');stage='inference';const answer=await infer('i:'+i.id,guild,i.user.id,i.channelId,[...member.roles.cache.keys()],i.options.getString('prompt',true),i.options.getString('funding'),admissionModel(i.options.getString('model')),ch.isThread()?ch.parentId:null,privateReply);stage='Discord delivery';const parts=chunks(answer);await i.editReply({content:parts[0],allowedMentions:mentions});for(const part of parts.slice(1))await i.followUp({content:part,allowedMentions:mentions,...(privateReply?{flags:64 as const}:{})});console.info('Discord response delivered',{durationMs:Date.now()-started});}catch(error){failure(stage,error);if(i.deferred){if(i.ephemeral)await i.editReply({content:userError(error),allowedMentions:mentions}).catch(()=>{});else{try{await i.followUp({content:userError(error),flags:64,allowedMentions:mentions});await i.deleteReply();}catch{await i.editReply({content:'Request unavailable. Use /status for help.',allowedMentions:mentions}).catch(()=>{});}}}}
+ }catch(e){failure('command execution',e);const content='Could not complete this command. Check /status or try again.';if(i.deferred||i.replied)await i.editReply({content,allowedMentions:mentions}).catch(()=>{});else await i.reply({content,flags:64,allowedMentions:mentions}).catch(()=>{});}finally{active--;}
 });
 client.on('messageCreate',async m=>{
  if(!m.guildId||m.author.bot||m.webhookId||!allowed(m.guildId,m.author.id)||stopping||active>=32)return;
@@ -132,12 +140,12 @@ client.on('messageCreate',async m=>{
  if(!prefixEnabled&&!m.content.startsWith('<@'+client.user?.id+'>')&&!m.content.startsWith('<@!'+client.user?.id+'>'))return;
  active++;
  let stage='message settings';let invoked=false;const started=Date.now();
- try{const s=await settings(guild);if(!s?.enabled)return;const mention=new RegExp('^<@!?'+client.user!.id+'>');const match=m.content.match(mention);if(!match&&(!prefixEnabled||!m.content.startsWith(s.prefix)))return;invoked=true;const prompt=m.content.slice(match?match[0].length:s.prefix.length).trim();stage='member lookup';const member=await m.guild!.members.fetch({user:m.author.id,force:true});stage='inference';const answer=await infer('m:'+m.id,guild,m.author.id,m.channelId,[...member.roles.cache.keys()],prompt,null);stage='Discord delivery';for(const part of chunks(answer))await m.reply({content:part,allowedMentions:mentions});console.info('Discord response delivered',{durationMs:Date.now()-started});}catch(error){failure(stage,error);if(invoked)await m.reply({content:userError(error),allowedMentions:mentions}).catch(()=>{});}finally{active--;}
+ try{const s=await settings(guild);if(!s?.enabled)return;const mention=new RegExp('^<@!?'+client.user!.id+'>');const match=m.content.match(mention);if(!match&&(!prefixEnabled||!m.content.startsWith(s.prefix)))return;invoked=true;const prompt=m.content.slice(match?match[0].length:s.prefix.length).trim();stage='member lookup';const member=await m.guild!.members.fetch({user:m.author.id,force:true});stage='inference';const answer=await infer('m:'+m.id,guild,m.author.id,m.channelId,[...member.roles.cache.keys()],prompt,null,null,m.channel.isThread()?m.channel.parentId:null);stage='Discord delivery';for(const part of chunks(answer))await m.reply({content:part,allowedMentions:mentions});console.info('Discord response delivered',{durationMs:Date.now()-started});}catch(error){failure(stage,error);if(invoked)await m.reply({content:userError(error),allowedMentions:mentions}).catch(()=>{});}finally{active--;}
 });
-client.once('clientReady',()=>{console.log('chromatic bot online',{mode});const cleanup=()=>void db.rpc<boolean>('m6_cleanup',{}).then(()=>{lastDbSuccess=Date.now();}).catch(e=>failure('retention cleanup',e));cleanup();setInterval(cleanup,60000).unref();});
+client.once('clientReady',()=>{console.log('chromatic bot online',{mode});client.user?.setActivity('/help',{type:ActivityType.Listening});const cleanup=()=>void db.rpc<boolean>('m6_cleanup',{}).then(()=>{lastDbSuccess=Date.now();}).catch(e=>failure('retention cleanup',e));cleanup();setInterval(cleanup,60000).unref();});
 client.on('error',()=>console.error('Discord client error'));
 client.on('guildDelete',g=>{void db.rpc<boolean>('m6_uninstall',{p_guild:g.id}).catch(e=>failure('guild uninstall',e));});
-async function start(){const rest=new REST({version:'10'}).setToken(token);const body=[command.toJSON(),memoryCommand.toJSON(),resetCommand.toJSON()];if(mode==='public')await rest.put(Routes.applicationCommands(app),{body});else for(const guild of mode==='preview'?[testGuild]:betaGuilds)await rest.put(Routes.applicationGuildCommands(app,guild),{body});await client.login(token);}
+async function start(){const rest=new REST({version:'10'}).setToken(token);const body=[command.toJSON(),memoryCommand.toJSON(),resetCommand.toJSON(),...extraCommands()];if(mode==='public')await rest.put(Routes.applicationCommands(app),{body});else for(const guild of mode==='preview'?[testGuild]:betaGuilds)await rest.put(Routes.applicationGuildCommands(app,guild),{body:body.map(({contexts,...definition})=>definition)});await client.login(token);}
 const healthPort=Number(process.env.CHROMATIC_HEALTH_PORT??0);if(!Number.isInteger(healthPort)||healthPort<0||healthPort>65535)throw new Error('Invalid health port');
 const health=healthPort?createServer((req,res)=>{const ready=client.isReady()&&!stopping&&Date.now()-lastDbSuccess<120000;res.writeHead(req.url==='/health'?ready?200:503:404,{'Content-Type':'text/plain','Cache-Control':'no-store'});res.end(ready?'ready':'unavailable');}):null;
 health?.listen(healthPort,'127.0.0.1');

@@ -46,7 +46,7 @@ export function ChannelControls({channels,selected,savedEnabled}:{channels:{id:s
   return ()=>document.removeEventListener('change',read);
  },[savedEnabled]);
  return <>
-  <div className="setting-section-heading"><h3 className="subheading">Allowed channels</h3><Info label="Allowed channels" text="Chromatic only responds in these selected channels. An empty list denies all requests. Select channels and save server settings to apply changes."/><span className="setting-count" aria-live="polite">{checked.length} selected</span></div>
+  <div className="setting-section-heading"><h3 className="subheading">Allowed channels</h3><Info label="Allowed channels" text="Chromatic only responds in these selected channels and their threads if the thread access setting permits them. An empty list denies all requests. Select channels and save server settings to apply changes."/><span className="setting-count" aria-live="polite">{checked.length} selected</span></div>
   <div className="channel-list">{channels.map(c=><label key={c.id} className="channel-option"><input form="server-settings" type="checkbox" name="channel" value={c.id} checked={checked.includes(c.id)} onChange={e=>{const on=e.target.checked;setChecked(previous=>on?[...new Set([...previous,c.id])]:previous.filter(id=>id!==c.id));}}/><Icon name="channels" size={16}/>{c.name}</label>)}{!channels.length&&<p>No eligible text channels.</p>}</div>
   {enabled&&!checked.length&&<p className="configuration-warning" role="status">No channels selected. Select a channel before saving with the bot enabled, or disable the bot.</p>}
  </>;
