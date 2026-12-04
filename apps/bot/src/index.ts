@@ -12,6 +12,7 @@ import {extraCommands} from './commands/catalog.ts';
 import {handleExtra,handleHelpSelect,handleSetupComponent} from './commands/experience.ts';
 import {delivery,type Visibility} from '../../../packages/moderation/age.ts';
 import {moderationInputs} from '../../../packages/moderation/index.ts';
+import {safetyDiagnostic} from '../../../packages/moderation/diagnostics.ts';
 import {evaluateSafety,safetyDelivery,SAFETY_POLICY_VERSION,type SafetyDecision,type SafetyContent,type Stage} from '../../../packages/moderation/context.ts';
 import {chunks,containsLikelyKey} from './policy.ts';
 import {admissionModel,fundingPermitted,fundingSuggestions,maySuggest,modelSuggestions,type SuggestionSettings,type SuggestionRole,type Suggestion} from './suggestions.ts';
@@ -51,8 +52,8 @@ async function recordSafety(request:string,stage:'input'|'output',outcome:'block
 }
 async function safetyCheck(request:string,stage:Stage,content:SafetyContent):Promise<SafetyDecision>{
  const start=Date.now();let verdict:SafetyDecision;
- try{verdict=await evaluateSafety(process.env.CHROMATIC_MODERATION_API_KEY,stage,content);}catch{
-  console.info('Safety decision',{request,stage,policy:SAFETY_POLICY_VERSION,profile:'age-appropriate',decision:'unavailable',latencyMs:Date.now()-start});
+ try{verdict=await evaluateSafety(process.env.CHROMATIC_MODERATION_API_KEY,stage,content);}catch(error){
+  console.info('Safety decision',{request,stage,policy:SAFETY_POLICY_VERSION,profile:'age-appropriate',decision:'unavailable',...safetyDiagnostic(error),latencyMs:Date.now()-start});
   await recordSafety(request,stage,'unavailable');
   throw new RequestError('Safety checks are temporarily unavailable. No unverified response will be delivered. '+(stage==='output'?'The provider may have charged for this request.':'Try again later.'));
  }

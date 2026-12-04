@@ -13,7 +13,8 @@
     "build": "npm run build --workspaces --if-present",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "check:secrets": "node scripts/check-secrets.mjs"
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "check:moderation": "node --experimental-strip-types scripts/check-moderation.ts"
   },
   "devDependencies": {
     "typescript": "5.9.3",
