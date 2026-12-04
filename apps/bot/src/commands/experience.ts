@@ -1,8 +1,8 @@
-import {ActionRowBuilder,ButtonBuilder,ButtonStyle,StringSelectMenuBuilder,EmbedBuilder,PermissionFlagsBits,ChannelType,type ChatInputCommandInteraction,type StringSelectMenuInteraction,type Client} from 'discord.js';
+import {ActionRowBuilder,ButtonBuilder,ButtonStyle,StringSelectMenuBuilder,ChannelSelectMenuBuilder,RoleSelectMenuBuilder,EmbedBuilder,PermissionFlagsBits,ChannelType,type ChatInputCommandInteraction,type StringSelectMenuInteraction,type ChannelSelectMenuInteraction,type RoleSelectMenuInteraction,type ButtonInteraction,type Client} from 'discord.js';
 import {Database} from '../db.ts';
-import {allowed as rolesAllowed} from '../policy.ts';
+import {allowed as rolesAllowed,containsLikelyKey} from '../policy.ts';
 import {fundingSuggestions,modelSuggestions,maySuggest,type SuggestionSettings,type SuggestionRole} from '../suggestions.ts';
-import {limitRanges,adminCommands} from './catalog.ts';
+import {limitRanges,adminCommands,modelChoices} from './catalog.ts';
 import {isProvider,validModel} from '../../../../packages/providers/catalog.ts';
 
 type Settings=SuggestionSettings&{thread_mode?:string;prefix:string;funding_source:string|null;memory_enabled:boolean;system_instructions:string;[key:string]:unknown};
@@ -33,7 +33,8 @@ function help(c:Context,user:string,admin:boolean,section='start'){
  const menu=new StringSelectMenuBuilder().setCustomId('ch:help:'+user).setPlaceholder('Explore commands').addOptions(Object.entries(helpSections).filter(([k])=>k!=='admin'||admin).map(([value,[label]])=>({label,value,default:value===section})));
  return {embeds:[new EmbedBuilder().setColor(0x303030).setTitle('chromatic · '+title).setDescription(description).setFooter({text:'Your AI. Your keys. Your Discord.'})],components:[new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu),buttons(c)],allowedMentions:noMentions};
 }
-async function liveAdmin(i:ChatInputCommandInteraction|StringSelectMenuInteraction){
+type Component=StringSelectMenuInteraction|ChannelSelectMenuInteraction|RoleSelectMenuInteraction|ButtonInteraction;
+async function liveAdmin(i:ChatInputCommandInteraction|Component){
  if(!i.guild)return false;
  const member=await i.guild.members.fetch({user:i.user.id,force:true});
  return member.permissions.has(PermissionFlagsBits.ManageGuild);
@@ -41,7 +42,7 @@ async function liveAdmin(i:ChatInputCommandInteraction|StringSelectMenuInteracti
 async function current(c:Context,guild:string){return (await c.db.rows<Settings>('guild_settings',{guild_id:guild}))[0];}
 async function rolePolicies(c:Context,guild:string){return c.db.rows<Role>('role_policies',{guild_id:guild},{select:'role_id,allowed,requests_per_minute'});}
 async function keyProviders(c:Context,scope:'guild'|'user',id:string){return new Set((await c.db.rows<{provider:string;key_version:number}>('credentials',{[scope+'_id']:id},{select:'provider,key_version'})).filter(x=>x.key_version===1).map(x=>x.provider));}
-async function check(c:Context,i:ChatInputCommandInteraction,s:Settings|undefined){
+async function check(c:Context,i:ChatInputCommandInteraction|Component,s:Settings|undefined){
  const guild=i.guildId!;const [roles,keys,service,member]=await Promise.all([rolePolicies(c,guild),keyProviders(c,'guild',guild),c.db.rows<{inference_enabled:boolean}>('service_controls',{singleton:'true'},{select:'inference_enabled'}),i.guild!.members.fetch({user:i.user.id,force:true})]);
  const roleIds=[...member.roles.cache.keys()];
  const ch=await i.guild!.channels.fetch(i.channelId);
@@ -55,8 +56,8 @@ async function check(c:Context,i:ChatInputCommandInteraction,s:Settings|undefine
 export async function handleHelpSelect(i:StringSelectMenuInteraction,c:Context){
  if(!i.customId.startsWith('ch:help:'))return false;
  if(i.customId!=='ch:help:'+i.user.id){await i.reply({content:'Run /help to open your own menu.',flags:64});return true;}
- const admin=await liveAdmin(i).catch(()=>false);
- const section=i.values[0];await i.update(help(c,i.user.id,admin,section==='admin'&&!admin?'start':section));return true;
+ await i.deferUpdate();const admin=await liveAdmin(i).catch(()=>false);
+ const section=i.values[0];await i.editReply(help(c,i.user.id,admin,section==='admin'&&!admin?'start':section));return true;
 }
 export async function handleExtra(i:ChatInputCommandInteraction,c:Context){
  const name=i.commandName,guild=i.guildId!,user=i.user.id;
@@ -88,9 +89,10 @@ export async function handleExtra(i:ChatInputCommandInteraction,c:Context){
  }
  const s=await current(c,guild);
  if(name==='status'){await reply('Chromatic mode: '+c.mode+'\n'+(c.serviceDisabled?'Inference paused by operator.':'')+'\n'+format(s)+'\nRun /diagnose as a server manager for details.');return true;}
- if(name==='setup'||name==='diagnose'){
+ if(name==='setup'){await renderSetup(i,c,'overview');return true;}
+ if(name==='diagnose'){
   const checks=await check(c,i,s);
-  const guide=name==='setup'?'\n\n1. /config funding → choose payer policy.\n2. Add a provider key on the dashboard if needed.\n3. /config model action:default → select a model.\n4. /config channel action:add and /config role action:allow.\n5. /config threads, memory and limits if needed.\n6. /config enable → then test /ask.\nRun /setup again to resume.':'\n\nThese are configuration checks, not a paid provider test. Use /ask for a real test.';
+  const guide='\n\nThese are configuration checks, not a paid provider test. Use /ask for a real test.';
   await i.editReply({content:text(checks+guide),components:[new ActionRowBuilder<ButtonBuilder>().addComponents(link('Server dashboard',dash(guild)),link('Help',source+'/blob/main/docs/commands.md'))],allowedMentions:noMentions});return true;
  }
  if(name==='models'){
@@ -109,7 +111,7 @@ export async function handleExtra(i:ChatInputCommandInteraction,c:Context){
  else if(sub==='prefix'){patch.prefix=i.options.getString('value',true);if(!(patch.prefix as string).trim())throw Error('Empty prefix');}
  else if(sub==='memory')patch.memory_enabled=i.options.getBoolean('enabled',true);
  else if(sub==='threads')patch.thread_mode=i.options.getString('mode',true);
- else if(sub==='instructions'){if(!i.options.getBoolean('confirm')){await reply('Set confirm:true to replace or clear instructions.');return true;}patch.system_instructions=i.options.getString('value')??'';if(Buffer.byteLength(patch.system_instructions as string)>4096)throw Error('Instructions too long');}
+ else if(sub==='instructions'){if(!i.options.getBoolean('confirm')){await reply('Set confirm:true to replace or clear instructions.');return true;}patch.system_instructions=i.options.getString('value')??'';if(Buffer.byteLength(patch.system_instructions as string)>4096||containsLikelyKey(patch.system_instructions as string)){await reply('Instructions are too long or appear to contain a credential. Never paste API keys here.');return true;}}
  else if(sub==='limits'){const k=i.options.getString('limit',true),v=i.options.getInteger('value',true),range=limitRanges[k as keyof typeof limitRanges];if(!range||v<range[0]||v>range[1]){await reply('Invalid limit. Allowed range: '+(range?.join('–')??'unknown'));return true;}patch[k]=v;}
  else if(sub==='clear-memory'){if(!i.options.getBoolean('confirm',true)){await reply('No history deleted.');return true;}action='clear-memory';}
  else if(sub==='channel'||sub==='role'||sub==='model'){
@@ -127,5 +129,69 @@ export async function handleExtra(i:ChatInputCommandInteraction,c:Context){
  if(!await liveAdmin(i)){await reply('Manage Server permission is required.');return true;}
  const result=await c.db.rpc<{ok:boolean;reason?:string}>('m65_config',{p_guild:guild,p_action:action,p_patch:patch,p_target:target,p_value:value,p_rpm:rpm});
  await reply(result.ok?'Saved. '+(sub==='prefix'&&!c.prefixEnabled?'Prefix is currently disabled by the hosting operator. ':'')+'Use /config view or /diagnose to review.':(result.reason??'Configuration rejected.'));
+ return true;
+}
+
+const setupSteps=[['overview','Overview / review'],['funding','1 · Funding'],['credentials','2 · Provider credentials'],['model','3 · Default model'],['channel','4 · Allowed channels'],['role','5 · Allowed roles'],['memory','6 · Memory'],['threads','7 · Threads'],['limits','8 · Safety limits'],['enable','9 · Enable or disable']] as const;
+function setupId(i:ChatInputCommandInteraction|Component,action:string){return 'ch:setup:'+i.user.id+':'+i.guildId+':'+action;}
+function choices(i:ChatInputCommandInteraction|Component,action:string,values:{label:string;value:string}[]){return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId(setupId(i,action)).setPlaceholder('Select a value to save').addOptions(values));}
+async function renderSetup(i:ChatInputCommandInteraction|Component,c:Context,step:string,notice=''){
+ const guild=i.guildId!,s=await current(c,guild);
+ const nav=new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(new StringSelectMenuBuilder().setCustomId(setupId(i,'step')).setPlaceholder('Choose a setup step').addOptions(setupSteps.map(([value,label])=>({value,label,default:step===value}))));
+ const rows:ActionRowBuilder<ButtonBuilder|StringSelectMenuBuilder|ChannelSelectMenuBuilder|RoleSelectMenuBuilder>[]=[nav];
+ let desc='';
+ if(step==='funding'){
+  desc='Choose whose provider account pays. Personal keys belong to each member; server keys belong to this server. No automatic fallback.';
+  rows.push(choices(i,'funding',[{label:'Personal only',value:'personal:personal'},{label:'Server only',value:'guild:guild'},{label:'Both · personal default',value:'both:personal'},{label:'Both · server default',value:'both:guild'}]));
+ }else if(step==='credentials'){
+  desc='Configure and verify provider credentials securely on the website. For server default funding, add a server key for the default model. Members using personal keys use their own dashboard. Never send a key in Discord.';
+  rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(link('Server provider settings',dash(guild)+'#providers'),link('My provider settings',dash()+'#credentials')));
+ }else if(step==='model'){
+  desc='Choose a supported default model. The provider account must permit this model; configuration does not prove live access.';
+  rows.push(choices(i,'model',modelChoices.map(x=>({label:x.name,value:x.value}))));
+ }else if(step==='channel'){
+  desc='Select one permitted text or announcement channel to add. Repeat for more channels. Remove with /config channel action:remove.';
+  rows.push(new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(new ChannelSelectMenuBuilder().setCustomId(setupId(i,'channel')).setPlaceholder('Add an allowed channel').addChannelTypes(ChannelType.GuildText,ChannelType.GuildAnnouncement).setMinValues(1).setMaxValues(1)));
+ }else if(step==='role'){
+  desc='Select one role to allow; this replaces any existing policy for that role. Deny rules override other allows. Use /config role for deny, remove or rate limits.';
+  rows.push(new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(new RoleSelectMenuBuilder().setCustomId(setupId(i,'role')).setPlaceholder('Allow a role').setMinValues(1).setMaxValues(1)));
+ }else if(step==='memory'){
+  desc='Permit individual opt-in to five saved exchanges per scope, expiring after 24 hours. Turning this off clears saved server history.';
+  rows.push(choices(i,'memory',[{label:'Allow individual opt-in',value:'on'},{label:'Disable and clear saved server history',value:'off'}]));
+ }else if(step==='threads'){
+  desc='Choose whether selected parent channels, their threads, or both can be used. Grant Send Messages in Threads separately.';
+  rows.push(choices(i,'threads',[{label:'Channel only',value:'channel'},{label:'Channel and threads',value:'both'},{label:'Threads only',value:'threads'}]));
+ }else if(step==='limits'){
+  desc='Safe default limits apply to new settings. Existing limits are never reset by setup. Use /config limits to edit one field or use the dashboard.';
+  rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(link('Server limits',dash(guild)+'#limits')));
+ }else if(step==='enable'){
+  desc='Review before enabling. Model, channels, role policy and valid funding are required. For server default funding, a server key must be configured. Enabling does not bypass release mode or the global kill switch.\n'+await check(c,i,s);
+  rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setCustomId(setupId(i,'enable')).setLabel('Enable inference').setStyle(ButtonStyle.Success),new ButtonBuilder().setCustomId(setupId(i,'disable')).setLabel('Disable inference').setStyle(ButtonStyle.Danger)));
+ }else{
+  desc='Configure Chromatic one step at a time using the menu. Each selection saves that setting immediately. Run /setup again to resume, or use /config for individual changes. No inference or provider credits are used by this wizard.\n\n'+await check(c,i,s);
+  rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(link('Server dashboard',dash(guild)),link('Command guide',site+'/commands')));
+ }
+ const title=setupSteps.find(([key])=>key===step)?.[1]??'Overview';
+ await i.editReply({embeds:[new EmbedBuilder().setColor(0x303030).setTitle('chromatic · Setup · '+title).setDescription((notice?notice+'\n\n':'')+desc).addFields({name:'Current settings',value:format(s).slice(0,1024)})],components:rows,allowedMentions:noMentions});
+}
+export async function handleSetupComponent(i:Component,c:Context){
+ if(!i.customId.startsWith('ch:setup:'))return false;
+ const [, ,owner,guild,action]=i.customId.split(':');
+ if(owner!==i.user.id||guild!==i.guildId){await i.reply({content:'Run /setup to open your own menu.',flags:64});return true;}
+ await i.deferUpdate();
+ if(!await liveAdmin(i)){await i.editReply({content:'Manage Server permission is required. Run /setup after restoring access.',embeds:[],components:[]});return true;}
+ if(action==='step'&&i.isStringSelectMenu()){const step=i.values[0];await renderSetup(i,c,setupSteps.some(([key])=>key===step)?step:'overview');return true;}
+ let op='patch',target:string|null=null,value:string|null=null,patch:Record<string,unknown>={};
+ if(action==='funding'&&i.isStringSelectMenu()){const [mode,payer]=i.values[0].split(':');if(!['both','personal','guild'].includes(mode)||!['personal','guild'].includes(payer))throw Error('Invalid funding');patch={allowed_funding:mode,funding_source:payer};}
+ else if(action==='model'&&i.isStringSelectMenu()){value=i.values[0];if(!modelChoices.some(x=>x.value===value))throw Error('Invalid model');op='model-default';}
+ else if(action==='channel'&&i.isChannelSelectMenu()){const ch=await i.guild!.channels.fetch(i.values[0],{force:true});if(!ch||![ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(ch.type))throw Error('Invalid channel');op='channel-add';target=ch.id;}
+ else if(action==='role'&&i.isRoleSelectMenu()){const role=await i.guild!.roles.fetch(i.values[0],{force:true});if(!role)throw Error('Invalid role');op='role-allow';target=role.id;}
+ else if(action==='memory'&&i.isStringSelectMenu()){if(!['on','off'].includes(i.values[0]))throw Error('Invalid memory mode');patch={memory_enabled:i.values[0]==='on'};}
+ else if(action==='threads'&&i.isStringSelectMenu()){if(!['channel','both','threads'].includes(i.values[0]))throw Error('Invalid thread mode');patch={thread_mode:i.values[0]};}
+ else if((action==='enable'||action==='disable')&&i.isButton()){patch={enabled:action==='enable'};}
+ else throw Error('Invalid setup control');
+ if(!await liveAdmin(i))throw Error('Permission changed');
+ const result=await c.db.rpc<{ok:boolean;reason?:string}>('m65_config',{p_guild:guild,p_action:op,p_patch:patch,p_target:target,p_value:value,p_rpm:null});
+ await renderSetup(i,c,action==='disable'?'enable':action,result.ok?'✓ Saved.':(result.reason??'Configuration rejected.'));
  return true;
 }

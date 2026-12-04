@@ -17,3 +17,10 @@ test('config definitions are bounded and cannot accept keys',()=>{
  assert.equal(limitRanges.guild_concurrency[1],8);
  assert.ok(modelChoices.every(x=>x.value.includes(':')));
 });
+
+import {containsLikelyKey} from '../apps/bot/src/policy.ts';
+test('accidental credential guard detects likely keys but not ordinary prose',()=>{
+ assert.equal(containsLikelyKey('sk-'+'a'.repeat(25)),true);
+ assert.equal(containsLikelyKey('AIza'+'z'.repeat(35)),true);
+ assert.equal(containsLikelyKey('API keys belong in the dashboard.'),false);
+});

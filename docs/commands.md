@@ -5,7 +5,7 @@ Chromatic is an AI access service, not a source of free provider credits. API ke
 ## Getting started
 
 1. Invite from https://chromatic.bot using the bot and applications.commands scopes. Chromatic does not require Administrator or Manage Server for the bot itself.
-2. A server manager runs /setup for a resumable readiness checklist, then /config funding, /config model action:default, /config channel action:add and /config role action:allow. For server-funded requests, add and verify a provider key on the website first. Use /config enable when ready.
+2. A server manager runs /setup for a resumable interactive setup wizard. Choose funding, credentials, default model, channels, roles, memory, threads, limits and explicit enablement in the menu, or use /config directly. For server-funded requests, add and verify a provider key on the website first. Use /config enable when ready.
 3. Members using personal funding configure their own provider keys on the website. Use /models to see which allowed models have compatible configured credentials.
 4. Run /ask with an explicit funding source if needed. Use /diagnose if setup fails. The server's restrictions always apply; funding is never silently switched.
 
@@ -14,7 +14,7 @@ Chromatic is an AI access service, not a source of free provider credits. API ke
 | Command | Description |
 | --- | --- |
 | /help | Interactive, categorized guide with dashboard, support, invite, source and privacy links. |
-| /setup | Server manager's guided setup checklist with current readiness checks. |
+| /setup | Server manager's interactive setup wizard with native channel/role selectors, saved steps, credential links and readiness checks. |
 | /ping | Discord gateway heartbeat latency. |
 | /status | Server configuration and release mode. |
 | /about | Product, license, and links. |
@@ -68,4 +68,4 @@ For threads, grant View Channel, Read Message History, and Send Messages in Thre
 
 This reference describes source in M6.5, not proof that the VPS has deployed it. Apply the additive M6.5 migration in isolated staging, run SQL smoke tests, stop old bot processes, then deploy the new runtime. Before public listing, verify every command in live Discord, test a separate server and multiple members, configure the official support link, complete the provider/content-safety/legal gates, and arrange an authorized BYOK reviewer test path with Top.gg. No public credentials or unrestricted test credits. See [Top.gg guidelines](https://support.top.gg/hc/en-us/articles/23146912808988-Discord-Bot-Guidelines).
 
-Advanced analytics, credential editing, private account deletion and future billing remain website operations. A fully stateful click-through setup wizard, independent semantic content moderation and provider eligibility controls remain open; the current setup guide is a live checklist with native configuration commands. No billing or paid inference enabled.
+Advanced analytics, credential editing, private account deletion and future billing remain website operations. The setup wizard is resumable from persisted settings, not a separate draft transaction. Each selection saves immediately; enablement requires explicit confirmation. A conservative credential-pattern guard blocks likely API keys in prompts and outputs, but independent semantic content moderation and provider eligibility controls remain open. No billing or paid inference enabled.

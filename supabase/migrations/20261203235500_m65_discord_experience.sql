@@ -162,6 +162,10 @@ begin
  update public.guild_settings set enabled=n.enabled,provider=n.provider,model=n.model,allowed_models=n.allowed_models,allowed_channels=n.allowed_channels,allowed_funding=n.allowed_funding,funding_source=n.funding_source,prefix=n.prefix,memory_enabled=n.memory_enabled,thread_mode=n.thread_mode,system_instructions=n.system_instructions,input_limit=n.input_limit,output_limit=n.output_limit,context_limit=n.context_limit,cooldown_seconds=n.cooldown_seconds,user_rpm=n.user_rpm,guild_rpm=n.guild_rpm,guild_concurrency=n.guild_concurrency,user_daily_tokens=n.user_daily_tokens,guild_daily_tokens=n.guild_daily_tokens where guild_id=p_guild;
  return jsonb_build_object('ok',true);
 end $$;
+-- Legacy direct-channel callers use the same new admission gate, never bypass threads-only.
+create or replace function public.m6_reserve(p_request text,p_guild text,p_user text,p_channel text,p_roles text[],p_prompt_bytes integer,p_funding text,p_choice text default null) returns jsonb language sql security invoker set search_path='' as $
+ select public.m65_reserve(p_request,p_guild,p_user,p_channel,p_roles,p_prompt_bytes,p_funding,p_choice,null,false)
+$;
 revoke all on function public.m65_channel_allowed(text[],text,text,text),public.m65_reserve(text,text,text,text,text[],integer,text,text,text,boolean),public.m65_config(text,text,jsonb,text,text,integer),public.m65_preference(text,text) from public,anon,authenticated;
 grant execute on function public.m65_channel_allowed(text[],text,text,text),public.m65_reserve(text,text,text,text,text[],integer,text,text,text,boolean),public.m65_config(text,text,jsonb,text,text,integer),public.m65_preference(text,text) to service_role;
 notify pgrst,'reload schema';

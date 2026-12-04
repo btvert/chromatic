@@ -13,6 +13,8 @@ begin
  if r->>'ok' is distinct from 'true' then raise exception 'config %',r; end if;
  r:=public.m65_reserve('i:'||(b+2)::text,g,u,ch,array[ro],12,'personal',null,null,false);
  if r->>'reason' is distinct from 'channel' then raise exception 'parent not denied %',r; end if;
+ r:=public.m6_reserve('i:'||(b+22)::text,g,u,ch,array[ro],12,'personal',null);
+ if r->>'reason' is distinct from 'channel' then raise exception 'legacy parent bypass %',r; end if;
  req:='i:'||(b+3)::text;
  r:=public.m65_reserve(req,g,u,th,array[ro],12,'personal',null,ch,false);
  if r->>'ok' is distinct from 'true' or r->>'remember' is distinct from 'true' then raise exception 'thread admission %',r; end if;
