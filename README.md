@@ -41,3 +41,7 @@ For support, privacy requests, abuse reports or security concerns, contact [supp
 ## Hosted safety checks
 
 Hosted AI requests require explicit `/consent` authorization and mandatory text safety checks using OpenAI, including Claude requests. See [moderation operations](docs/moderation.md) and the privacy notice. Use `/report` or support@chromatic.bot for concerns. Independent operators must configure the moderation credential before inference.
+
+## M6.7 test foundation
+
+See [age assurance operations](docs/age-assurance.md). /verify opens a restricted Kai test age gate; test results cannot unlock adult privileges. /config visibility mode:public|private|private-only and the dashboard control delivery. Default youth instructions are enforced in admission; full teen semantic classification, live permission and parental consent enforcement, automatic adult private routing activation, and legal review remain outstanding. Public runtime is blocked pending these gates. Production migration and live tests pending.
