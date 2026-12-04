@@ -60,6 +60,8 @@ Do not use the Service to violate law, third-party rights or applicable provider
 
 Do not bypass quotas, role/channel restrictions, safety measures or access controls; disrupt the Service; automate abusive traffic; or attempt to access another user's or server's data. Responsible vulnerability research should follow the repository security policy and must not expose real user data or disrupt production. Open-source inspection and lawful independent use remain permitted under the software license.
 
+Mandatory hosted safety checks use OpenAI to classify AI prompts, server instructions, selected conversation context and generated text, including requests funded through Anthropic. Users must explicitly authorize this processing before inference and may withdraw authorization with /consent accept:false. Server managers cannot disable the checks. Automated checks can make mistakes; contact support@chromatic.bot to report errors or appeal restrictions. Inference is unavailable if safety checks fail. A response withheld after inference may still incur provider charges.
+
 ## 10. Service changes and enforcement
 
 The hosted preview is provided on an as-available basis. Maintenance, outages, rate limits, provider errors, capacity limits and emergency controls may interrupt access. Chromatic may limit, suspend or terminate hosted access when reasonably necessary to protect users, comply with law or provider requirements, address abuse or secure infrastructure.

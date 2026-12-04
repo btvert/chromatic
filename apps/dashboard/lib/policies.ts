@@ -78,7 +78,8 @@ export const policies:Record<'terms'|'privacy',PolicyDocument>={
         "title": "9. Acceptable use",
         "paragraphs": [
           "Do not use the Service to violate law, third-party rights or applicable provider or Discord rules. Prohibited conduct includes credential theft, unauthorized access, fraud, phishing, malware distribution, harassment, exploitation, illegal sexual content, threats, spam, impersonation and privacy violations.",
-          "Do not bypass quotas, role/channel restrictions, safety measures or access controls; disrupt the Service; automate abusive traffic; or attempt to access another user's or server's data. Responsible vulnerability research should follow the repository security policy and must not expose real user data or disrupt production. Open-source inspection and lawful independent use remain permitted under the software license."
+          "Do not bypass quotas, role/channel restrictions, safety measures or access controls; disrupt the Service; automate abusive traffic; or attempt to access another user's or server's data. Responsible vulnerability research should follow the repository security policy and must not expose real user data or disrupt production. Open-source inspection and lawful independent use remain permitted under the software license.",
+          "Mandatory hosted safety checks use OpenAI to classify AI prompts, server instructions, selected conversation context and generated text, including requests funded through Anthropic. Users must explicitly authorize this processing before inference and may withdraw authorization with /consent accept:false. Server managers cannot disable the checks. Automated checks can make mistakes; contact support@chromatic.bot to report errors or appeal restrictions. Inference is unavailable if safety checks fail. A response withheld after inference may still incur provider charges."
         ]
       },
       {
@@ -164,7 +165,9 @@ export const policies:Record<'terms'|'privacy',PolicyDocument>={
         "title": "3. Prompts and third-party processing",
         "paragraphs": [
           "Prompts, system instructions and selected context are sent to the chosen AI provider. By default Chromatic does not retain prompt or response content as conversation history. Discord replies are visible to people with channel access. Providers and Discord have separate privacy, retention and data-use rules; disabling Chromatic memory does not disable external processing.",
-          "Provider account type can affect data use. Review the selected provider's privacy rules, retention and account settings before sending data. Do not submit confidential or third-party personal information without appropriate authorization."
+          "Provider account type can affect data use. Review the selected provider's privacy rules, retention and account settings before sending data. Do not submit confidential or third-party personal information without appropriate authorization.",
+          "Mandatory text safety classification sends explicitly invoked AI prompts, server instructions, selected conversation context and generated responses to OpenAI even when Anthropic is the selected inference provider. The operator's separate moderation credential is used; Discord user IDs, server IDs and BYOK credentials are not included in moderation requests. Do not include personal or confidential information in prompts. Review /consent before using inference; withdrawing authorization blocks future inference and clears saved conversation history, but does not recall external processing or charges.",
+          "Chromatic records blocked or unavailable safety checks using request identifiers, stage, action, category labels and timestamps, not raw prompts, responses or classifier scores. These records are subject to a 30-day cleanup window. Consent records are retained until withdrawn or account deletion. Operator suspension records retain the affected account or server identifier until lifted or expired, to prevent abuse; contact support@chromatic.bot for review."
         ]
       },
       {

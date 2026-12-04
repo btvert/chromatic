@@ -10,6 +10,7 @@ import {modeAllows,parseMode} from '../../../packages/config/runtime.ts';
 import {Database} from './db.ts';
 import {extraCommands} from './commands/catalog.ts';
 import {handleExtra,handleHelpSelect,handleSetupComponent} from './commands/experience.ts';
+import {moderate,moderationInputs,type Verdict} from '../../../packages/moderation/index.ts';
 import {chunks,containsLikelyKey} from './policy.ts';
 import {admissionModel,fundingPermitted,fundingSuggestions,maySuggest,modelSuggestions,type SuggestionSettings,type SuggestionRole,type Suggestion} from './suggestions.ts';
 import {packTurn,unpackHistory,type StoredTurn,type Scope} from '../../../packages/encryption/memory.ts';
@@ -27,7 +28,7 @@ const db=new Database(url,secret,key);
 type Settings={enabled:boolean;model:string|null;prefix:string;allowed_channels:string[];system_instructions:string;input_limit:number;output_limit:number;cooldown_seconds:number;funding_source:string|null;thread_mode?:string};
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,...(prefixEnabled?[GatewayIntentBits.MessageContent]:[])]});
 const mentions={parse:[] as never[],repliedUser:false};
-type Admission={ok:false;reason:string}|{ok:true;model:string;provider:ProviderId;instructions:string;output_limit:number;funding:'personal'|'guild';reserved_tokens:number;history:StoredTurn[];remember:boolean};
+type Admission={ok:false;reason:string}|{ok:true;model:string;provider:ProviderId;instructions:string;custom_instructions:string;output_limit:number;funding:'personal'|'guild';reserved_tokens:number;history:StoredTurn[];remember:boolean};
 function failure(stage:string,error:unknown){
  const e=error as {code?:unknown;status?:unknown;name?:unknown}|null;
  const name=e?.name;
@@ -35,19 +36,36 @@ function failure(stage:string,error:unknown){
 }
 async function settings(guild:string){return (await db.rows<Settings>('guild_settings',{guild_id:guild}))[0];}
 class RequestError extends Error{}
-const denied:Record<string,string>={not_configured:'This server is not configured. Ask a manager to run /setup.',guild_disabled:'AI inference is disabled on this server. Ask a manager to run /setup.',channel:'This channel or thread is not permitted. Use /status or ask a manager.',channel_or_guild:'Check /status or ask a manager to run /setup.',role:'Your roles do not permit this request.',input_limit:'Your input exceeds the configured context budget.',funding:'This funding source is not permitted or configured.',cooldown:'Please wait for your cooldown to finish.',user_rate:'Your request rate limit has been reached.',role_rate:'A role request rate limit has been reached.',rate:'The server or service request limit has been reached.',concurrency:'An active request already occupies the available capacity.',token_budget:'The configured token budget has been reached.',duplicate:'This request was already handled.',stale:'This request is too old.',model:'This model is not permitted or available.',service_disabled:'Inference is temporarily disabled by the service operator.'};
+const denied:Record<string,string>={consent:'Before using AI, review /privacy and run /consent to authorize safety processing by OpenAI and inference by your selected provider.',suspended:'Hosted inference is suspended for this account or server. Contact support@chromatic.bot to appeal.',not_configured:'This server is not configured. Ask a manager to run /setup.',guild_disabled:'AI inference is disabled on this server. Ask a manager to run /setup.',channel:'This channel or thread is not permitted. Use /status or ask a manager.',channel_or_guild:'Check /status or ask a manager to run /setup.',role:'Your roles do not permit this request.',input_limit:'Your input exceeds the configured context budget.',funding:'This funding source is not permitted or configured.',cooldown:'Please wait for your cooldown to finish.',user_rate:'Your request rate limit has been reached.',role_rate:'A role request rate limit has been reached.',rate:'The server or service request limit has been reached.',concurrency:'An active request already occupies the available capacity.',token_budget:'The configured token budget has been reached.',duplicate:'This request was already handled.',stale:'This request is too old.',model:'This model is not permitted or available.',service_disabled:'Inference is temporarily disabled by the service operator.'};
 const providerMessages:Record<string,string>={key:'The selected API key was rejected. Update it in the dashboard.',balance:'The selected API account has insufficient credits.',throttle:'The provider is rate limiting requests. Try again later.',timeout:'The provider timed out. The request may still have incurred usage.',model:'The selected model is unavailable for this key.',provider:'The provider request failed.',usage:'The provider returned an incomplete response.'};
 function userError(e:unknown){return e instanceof RequestError?e.message:e instanceof ProviderError?providerMessages[e.code]:'Request unavailable. Check configuration or try again.';}
 async function finish(body:Record<string,unknown>){
  // Reconciliation is idempotent: repeat the identical payload once if the response was lost.
  try{return await db.rpc<boolean>('m6_finish',body);}catch{return await db.rpc<boolean>('m6_finish',body);}
 }
+async function recordSafety(request:string,stage:'input'|'output',outcome:'blocked'|'unavailable'|'credential',categories:string[]=[]){
+ try{await db.rpc<boolean>('m66_event',{p_request:request,p_stage:stage,p_outcome:outcome,p_categories:categories});}catch(e){failure('moderation metadata',e);}
+}
+async function safetyCheck(request:string,stage:'input'|'output',parts:string[]):Promise<Verdict>{
+ let verdict:Verdict;
+ try{verdict=await moderate(process.env.CHROMATIC_MODERATION_API_KEY,parts);}catch{
+  await recordSafety(request,stage,'unavailable');
+  throw new RequestError('Safety checks are temporarily unavailable. No unverified response will be delivered. '+(stage==='output'?'The provider may have charged for this request.':'Try again later.'));
+ }
+ if(!verdict.allowed)await recordSafety(request,stage,'blocked',verdict.categories);
+ return verdict;
+}
+async function recheck(guild:string,user:string){
+ if(stopping||process.env.CHROMATIC_INFERENCE_DISABLED==='true')throw new RequestError('Inference temporarily unavailable.');
+ const gate=await db.rpc<string>('m66_gate',{p_guild:guild,p_user:user});
+ if(gate!=='ok')throw new RequestError(denied[gate]??'Inference unavailable.');
+}
 async function infer(request:string,guild:string,user:string,channel:string,roles:string[],prompt:string,source:string|null,choice:string|null=null,parent:string|null=null,privateReply=false){
  if(stopping||process.env.CHROMATIC_INFERENCE_DISABLED==='true'||!allowed(guild,user)||!prompt.trim()||Buffer.byteLength(prompt,'utf8')>4096)throw new RequestError('Request unavailable or prompt too long.');
  if(containsLikelyKey(prompt))throw new RequestError('Possible API credential detected. Never submit keys as prompts. Rotate any key posted publicly and use /keys.');
  const started=Date.now();let stage='quota admission',reserved=false,dispatched=false;let settlement:Record<string,unknown>|null=null;
  try{
- const a=await db.rpc<Admission>('m65_reserve',{p_request:request,p_guild:guild,p_user:user,p_channel:channel,p_roles:roles,p_prompt_bytes:Buffer.byteLength(prompt,'utf8'),p_funding:source,p_choice:choice,p_parent:parent,p_private:privateReply});
+ const a=await db.rpc<Admission>('m66_reserve',{p_request:request,p_guild:guild,p_user:user,p_channel:channel,p_roles:roles,p_prompt_bytes:Buffer.byteLength(prompt,'utf8'),p_funding:source,p_choice:choice,p_parent:parent,p_private:privateReply});
  if(!a.ok)throw new RequestError(denied[a.reason]??'Request denied.');
  reserved=true;
  if(!validModel(a.provider,a.model))throw new RequestError('This model is not permitted or available.');
@@ -55,17 +73,31 @@ async function infer(request:string,guild:string,user:string,channel:string,role
  const history=unpackHistory(scope,a.history,memoryKey);
  const fullBudget=Buffer.byteLength(prompt,'utf8')+Buffer.byteLength(a.instructions,'utf8')+128+a.history.reduce((sum,t)=>sum+t.byte_budget,0)+a.output_limit;
  if(fullBudget!==a.reserved_tokens||fullBudget>8192)throw new Error('Invalid reservation');
+ stage='input moderation';
+ const parts=moderationInputs(prompt,a.custom_instructions,history);
+ if(parts.some(containsLikelyKey)){await recordSafety(request,'input','credential');throw new RequestError('Possible credential in prompt, instructions or context. Remove it and clear saved memory if needed.');}
+ const input=await safetyCheck(request,'input',parts);
+ if(!input.allowed)throw new RequestError(input.categories.some(c=>c.startsWith('self-harm'))?'This request was blocked by safety checks. If you are in immediate danger, contact local emergency services or someone you trust.':'This request was blocked by Chromatic safety checks. No AI inference was sent. Contact support@chromatic.bot if you believe this is an error.');
  stage='credential retrieval';let credential:ProviderCredential;
  try{credential=await db.credential(a.funding,a.funding==='guild'?guild:user,a.provider);}catch{throw new RequestError('The selected API key is unavailable. Use /keys for personal keys or ask a server manager to configure a server key.');}
- if(Date.now()-started>20000)throw new RequestError('Request admission expired. Try again.');
+ await recheck(guild,user);
+ if(Date.now()-started>30000)throw new RequestError('Request admission expired. Try again.');
  stage='provider inference';dispatched=true;
  const result=await inferDirect(a.provider,credential,a.model,prompt,a.instructions,a.output_limit,history);
+ // Record known provider charges even if output moderation fails or consent is revoked.
+ settlement={p_request:request,p_outcome:'success',p_input:result.inputTokens,p_output:result.outputTokens,p_latency:Date.now()-started,p_error:null,p_envelope:null,p_bytes:null};
+ stage='output moderation';
+ if(containsLikelyKey(result.answer)){await recordSafety(request,'output','credential');throw new RequestError('The response was withheld because it may contain a credential. Provider charges may apply.');}
+ const output=await safetyCheck(request,'output',[result.answer]);
+ if(!output.allowed)throw new RequestError('The response was withheld by Chromatic safety checks. Provider charges may apply. Contact support@chromatic.bot to raise a concern.');
+ await recheck(guild,user);
  let turn:ReturnType<typeof packTurn>=null;
- if(a.remember&&!containsLikelyKey(result.answer))try{turn=packTurn(scope,request,prompt,result.answer,memoryKey);}catch(e){failure('memory encryption',e);}
+ if(a.remember)try{turn=packTurn(scope,request,prompt,result.answer,memoryKey);}catch(e){failure('memory encryption',e);}
  settlement={p_request:request,p_outcome:'success',p_input:result.inputTokens,p_output:result.outputTokens,p_latency:Date.now()-started,p_error:null,p_envelope:turn?.envelope??null,p_bytes:turn?.bytes??null};
  stage='quota reconciliation';
  if(!await finish(settlement))throw new Error('Reservation unavailable');
- return (containsLikelyKey(result.answer)?'The response was withheld because it may contain a credential.':result.answer)+'\n\n— '+(a.funding==='personal'?'Personal':'Server')+' API key · '+providerNames[a.provider]+' / '+a.model;
+ await recheck(guild,user);
+ return result.answer+'\n\n— '+(a.funding==='personal'?'Personal':'Server')+' API key · '+providerNames[a.provider]+' / '+a.model;
  }catch(error){
  failure(stage,error);
  if(reserved)try{await finish(settlement??{p_request:request,p_outcome:dispatched?'failure':'release',p_input:0,p_output:0,p_latency:Date.now()-started,p_error:error instanceof ProviderError?error.code:null,p_envelope:null,p_bytes:null});}catch(e){failure('quota recovery',e);}

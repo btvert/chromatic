@@ -23,6 +23,10 @@ Chromatic is an AI access service, not a source of free provider credits. API ke
 | /dashboard | Secure website link. |
 | /privacy | Data handling, privacy and terms links. |
 
+## Safety and authorization
+
+Run `/consent` to review the disclosure, `/consent accept:true` to authorize OpenAI safety classification and selected-provider inference, or `/consent accept:false` to withdraw and clear saved conversation history. All AI entry points require authorization. Input, server instructions, context and generated text are screened, including Claude requests and private responses. `/report` explains how to privately report abuse or appeal at support@chromatic.bot. Safety outages block inference/delivery; withheld outputs may incur provider charges.
+
 ## AI and personal account
 
 | Command | Description |

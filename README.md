@@ -37,3 +37,7 @@ See [command reference](docs/commands.md) and the public /commands page. Run /he
 OpenAI and Anthropic Claude are the supported direct BYOK providers. Google Gemini is not supported because its [Gemini API Additional Terms of Service](https://ai.google.dev/gemini-api/terms) limit access by age, audience, use case and region in ways that do not fit our current general-purpose Discord deployment. We have chosen to exclude it rather than offer access we cannot adequately verify.
 
 For support, privacy requests, abuse reports or security concerns, contact [support@chromatic.bot](mailto:support@chromatic.bot). Never send API keys or private transcripts.
+
+## Hosted safety checks
+
+Hosted AI requests require explicit `/consent` authorization and mandatory text safety checks using OpenAI, including Claude requests. See [moderation operations](docs/moderation.md) and the privacy notice. Use `/report` or support@chromatic.bot for concerns. Independent operators must configure the moderation credential before inference.

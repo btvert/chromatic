@@ -3,9 +3,9 @@ import {test} from 'node:test';
 import {extraCommands,adminCommands,limitRanges,modelChoices} from '../apps/bot/src/commands/catalog.ts';
 test('command definitions are unique and complete',()=>{
  const defs=extraCommands();
- assert.equal(defs.length,16);
+ assert.equal(defs.length,18);
  assert.equal(new Set(defs.map(x=>x.name)).size,defs.length);
- for(const name of ['help','setup','ping','status','about','invite','support','dashboard','privacy','models','profile','keys','preferences','usage','diagnose','config'])assert.ok(defs.some(x=>x.name===name));
+ for(const name of ['help','setup','ping','status','about','invite','support','dashboard','privacy','models','profile','keys','preferences','usage','diagnose','config','report','consent'])assert.ok(defs.some(x=>x.name===name));
  for(const d of defs){assert.deepEqual(d.contexts,[0]);if(adminCommands.has(d.name))assert.equal(d.default_member_permissions,'32');}
 });
 test('config definitions are bounded and cannot accept keys',()=>{

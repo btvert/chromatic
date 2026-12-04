@@ -20,12 +20,12 @@ const text=(s:string)=>s.slice(0,1900);
 const safe=(s:string)=>s.replace(/[\x00-\x1f\x7f]/g,' ').slice(0,100);
 const format=(s:Settings|undefined)=>s?'Enabled: '+s.enabled+'\nDefault model: '+(s.model?s.provider+' / '+s.model:'Not set')+'\nFunding: '+s.allowed_funding+' / default '+(s.funding_source??'not set')+'\nChannels: '+s.allowed_channels.length+'\nThread access: '+(s.thread_mode??'channel')+'\nMemory allowed: '+s.memory_enabled+'\nOptional models: '+s.allowed_models.length:'No server configuration. Run /setup.';
 const helpSections:Record<string,[string,string]> = {
- start:['Getting started','Use /setup if you manage the server. Add a provider key at the dashboard (never paste a key in Discord), configure channels, roles and a model, then use /ask. Your provider may charge you.'],
+ start:['Getting started','Use /setup if you manage the server. Add a provider key at the dashboard (never paste a key in Discord), configure channels, roles and a model. Review /privacy, run /consent accept:true, then use /ask. Your provider may charge you.'],
  ai:['AI and models','/ask prompt [funding] [model] [private] — ask an approved model. /models — list compatible models. Mention the bot or use the configured prefix if enabled. Private replies do not use or save conversation memory.'],
  memory:['Memory','/memory mode:on|off|status|clear — personal preference or server history. /reset clears your saved context in this conversation only. Up to five exchanges per scope, 24 hours; clearing does not delete Discord messages.'],
  personal:['Personal account','/profile, /keys, /preferences funding, /usage scope:personal. Manage credentials and account deletion on the website. No API keys in Discord.'],
  admin:['Server administration','/setup, /diagnose, /config view|enable|disable|channel|role|model|funding|prefix|memory|instructions|limits|threads|clear-memory, /usage scope:server. Manage Server is required.'],
- trouble:['Troubleshooting','/status checks service and configuration. If access is denied, check approved channels and roles, selected funding, provider keys and model. /support for help; never share keys or private prompts.'],
+ trouble:['Troubleshooting','/status checks service and configuration. If access is denied, check approved channels and roles, selected funding, provider keys and model. /support for help; /report for abuse or safety concerns. Never share keys or private prompts.'],
  about:['About','Open-source AGPL-3.0-only AI access for Discord. /about, /invite, /dashboard, /privacy, /ping. BYOK; no automatic payer fallback.']
 };
 function help(c:Context,user:string,admin:boolean,section='start'){
@@ -61,16 +61,24 @@ export async function handleHelpSelect(i:StringSelectMenuInteraction,c:Context){
 }
 export async function handleExtra(i:ChatInputCommandInteraction,c:Context){
  const name=i.commandName,guild=i.guildId!,user=i.user.id;
- if(!['help','setup','ping','status','about','invite','support','dashboard','privacy','models','profile','keys','preferences','usage','diagnose','config'].includes(name))return false;
+ if(!['help','setup','ping','status','about','invite','support','report','consent','dashboard','privacy','models','profile','keys','preferences','usage','diagnose','config'].includes(name))return false;
  await i.deferReply({flags:64});
  const reply=async(s:string)=>{await i.editReply({content:text(s),allowedMentions:noMentions});};
  const admin=adminCommands.has(name)||name==='usage'&&i.options.getString('scope')==='server';
  if(admin&&!await liveAdmin(i)){await reply('Manage Server permission is required.');return true;}
+ if(name==='report'){await reply('Report Chromatic abuse or inappropriate output privately to support@chromatic.bot. Include the Discord message link, approximate time and brief description when safe. Do not forward illegal material, API keys or sensitive transcripts. Use Discord reporting for violations of its rules. Appeals about blocked requests or suspensions may use the same email.');return true;}
+ if(name==='consent'){
+  const accept=i.options.getBoolean('accept');
+  const disclosure='Chromatic sends your explicit AI prompt, server instructions and selected conversation context to OpenAI for mandatory safety classification, even when using Claude. Generated text is checked before delivery. Your chosen provider receives the authorized inference request. Private replies also require safety processing. Read '+site+'/privacy and '+site+'/terms. Use /consent accept:true to authorize this processing or accept:false to withdraw and clear saved conversation history. Provider copies and previous charges are unaffected.';
+  if(accept===null){const rows=await c.db.rows<{policy_version:string}>('moderation_consents',{user_id:user},{select:'policy_version'});await reply('Current consent: '+(rows.length?'Accepted':'Not accepted')+'\n'+disclosure);return true;}
+  await c.db.rpc<boolean>('m66_consent',{p_user:user,p_accept:accept});
+  await reply(accept?'Authorization saved. '+disclosure:'Authorization withdrawn. Saved conversation history cleared. Future AI inference is blocked until you authorize again.');return true;
+ }
  if(name==='help'){await i.editReply(help(c,user,await liveAdmin(i).catch(()=>false)));return true;}
  if(name==='ping'){await reply('Chromatic is responding. Discord gateway heartbeat: '+Math.max(0,Math.round(c.client.ws.ping))+' ms.');return true;}
  if(name==='about'){await i.editReply({content:'chromatic · Discord release candidate\nOpen source (AGPL-3.0-only). BYOK AI access; provider charges are separate. Runtime: '+c.mode,components:[buttons(c)],allowedMentions:noMentions});return true;}
  if(name==='invite'||name==='dashboard'||name==='support'||name==='privacy'){
-  const messages:Record<string,string>={invite:'Invite Chromatic using least-privilege permissions. Hosted access is subject to release mode.',dashboard:'Manage your account, providers and servers on the authenticated website.',support:'Get help via the support server or contact support@chromatic.bot privately for support, privacy, abuse or security concerns. Never send API keys or post private information publicly.',privacy:'Prompts go to the selected provider. Optional saved context expires after 24 hours; Discord messages are not deleted by memory commands. Private contact: support@chromatic.bot. See the Privacy Notice and Terms of Service: '+site+'/terms'};
+  const messages:Record<string,string>={invite:'Invite Chromatic using least-privilege permissions. Hosted access is subject to release mode.',dashboard:'Manage your account, providers and servers on the authenticated website.',support:'Get help via the support server or contact support@chromatic.bot privately for support, privacy, abuse or security concerns. Never send API keys or post private information publicly.',privacy:'Prompts, instructions and selected context go to OpenAI for mandatory safety checks even for Claude; generated output is also checked. The selected provider receives inference. Use /consent to review or authorize. Optional saved context expires after 24 hours; Discord messages are not deleted by memory commands. Private contact: support@chromatic.bot. See the Privacy Notice and Terms of Service: '+site+'/terms'};
   await i.editReply({content:messages[name],components:[buttons(c)],allowedMentions:noMentions});return true;
  }
  if(name==='keys'||name==='profile'){
