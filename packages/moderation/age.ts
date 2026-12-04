@@ -6,7 +6,7 @@ export function sessionEligibility(raw:unknown,environment:'test'|'live',now=new
  const active=s?.status==='ACTIVE'&&Array.isArray(s.permissions)&&(!s.requiredDataProcessingConsentFor||s.requiredDataProcessingConsentFor.length===0);
  const permitted=(name:string)=>active===true&&s!.permissions!.some(x=>x.name===name&&x.enabled===true&&x.managedBy!=='PROHIBITED');
  const chat=permitted('ai-chat'),memory=chat&&permitted('ai-memory');
- const adult=chat&&s?.ageStatus==='LEGAL_ADULT'&&s.ageCategory==='adult'&&s.ageVerification?.platformName==='k-id'&&typeof s.ageVerification.verifiedAge==='number'&&s.ageVerification.verifiedAge>=18;
+ const adult=active===true&&s?.ageStatus==='LEGAL_ADULT'&&s.ageCategory==='adult'&&s.ageVerification?.platformName==='k-id'&&typeof s.ageVerification.verifiedAge==='number'&&s.ageVerification.verifiedAge>=18;
  return {environment,chat,memory,adult:adult===true,checkedAt:now.toISOString()};
 }
 export function adultEligible(e:Eligibility|null,now=Date.now()){return !!e&&e.environment==='live'&&e.chat&&e.adult&&Number.isFinite(Date.parse(e.checkedAt))&&Date.parse(e.checkedAt)<=now&&now-Date.parse(e.checkedAt)<300000;}

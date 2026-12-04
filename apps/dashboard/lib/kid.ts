@@ -6,21 +6,39 @@ export function kidConfig(env:NodeJS.ProcessEnv=process.env){
  return {api,secret,base,publishable,environment:'test' as const};
 }
 export function kidTester(id:string,env:NodeJS.ProcessEnv=process.env){return (env.KID_TEST_USER_IDS??'').split(',').map(s=>s.trim()).filter(s=>/^\d{1,20}$/.test(s)).includes(id);}
-export async function claimKid(token:string,config:NonNullable<ReturnType<typeof kidConfig>>,transport:typeof fetch=fetch){
- if(typeof token!=='string'||token.length<16||token.length>2048)throw Error('Invalid claim');
- const headers={Authorization:'Bearer '+config.secret,'Content-Type':'application/json'};
- const res=await transport(config.api+'/client/claim',{method:'POST',headers,body:JSON.stringify({claimToken:token}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
- if(!res.ok)throw Error('Claim rejected');
- const claim=await res.json() as {type?:string;status?:string;sessionId?:string};
- if(claim.type!=='session'||claim.status!=='PASS'||typeof claim.sessionId!=='string'||!/^[a-f0-9-]{36}$/i.test(claim.sessionId))return null;
- return await readKidSession(claim.sessionId,config,transport);
+type Config=NonNullable<ReturnType<typeof kidConfig>>;
+const validId=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
+export type Claim={type:'session';sessionId:string}|{type:'challenge';challengeId:string};
+async function callKid(config:Config,path:string,transport:typeof fetch,body?:unknown){
+ const res=await transport(config.api+path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+config.secret,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
+ if(!res.ok)throw Error('k-ID request rejected');
+ return res.json();
 }
-export async function readKidSession(sessionId:string,config:NonNullable<ReturnType<typeof kidConfig>>,transport:typeof fetch=fetch){
- if(!/^[a-f0-9-]{36}$/i.test(sessionId))throw Error('Invalid session');
- const headers={Authorization:'Bearer '+config.secret,'Content-Type':'application/json'};
- const session=await transport(config.api+'/session/get?sessionId='+encodeURIComponent(sessionId),{headers,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
- if(!session.ok)throw Error('Session unavailable');
- const raw=await session.json() as {sessionId?:string};
+export async function claimKid(token:string,config:Config,transport:typeof fetch=fetch):Promise<Claim>{
+ if(typeof token!=='string'||token.length<16||token.length>2048)throw Error('Invalid claim');
+ const claim=await callKid(config,'/client/claim',transport,{claimToken:token}) as {type?:string;status?:string;sessionId?:string;challengeId?:string};
+ if(claim.type==='session'&&claim.status==='PASS'&&validId(claim.sessionId))return {type:'session',sessionId:claim.sessionId};
+ if(claim.type==='challenge'&&validId(claim.challengeId)&&['PENDING','IN_PROGRESS','PASS','FAIL','CHALLENGE'].includes(claim.status??''))return {type:'challenge',challengeId:claim.challengeId};
+ throw Error('Unexpected claim response');
+}
+export async function challengeKid(challengeId:string,config:Config,transport:typeof fetch=fetch){
+ if(!validId(challengeId))throw Error('Invalid challenge');
+ const result=await callKid(config,'/challenge/get-status?challengeId='+encodeURIComponent(challengeId),transport) as {status?:string;sessionId?:string};
+ if(result.status==='PASS'&&validId(result.sessionId))return {status:'PASS' as const,sessionId:result.sessionId};
+ if(result.status==='FAIL')return {status:'FAIL' as const};
+ if(result.status==='PENDING'||result.status==='IN_PROGRESS')return {status:'PENDING' as const};
+ throw Error('Unexpected challenge response');
+}
+export async function readKidSession(sessionId:string,config:Config,transport:typeof fetch=fetch){
+ if(!validId(sessionId))throw Error('Invalid session');
+ const raw=await callKid(config,'/session/get?sessionId='+encodeURIComponent(sessionId),transport) as {sessionId?:string};
  if(raw.sessionId!==sessionId)throw Error('Session mismatch');
  return {sessionId,...sessionEligibility(raw,config.environment)};
+}
+export async function deleteKidSession(sessionId:string,config:Config,transport:typeof fetch=fetch){
+ if(!validId(sessionId))throw Error('Invalid session');
+ const res=await transport(config.api+'/session/delete',{method:'POST',headers:{Authorization:'Bearer '+config.secret,'Content-Type':'application/json'},body:JSON.stringify({sessionId}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
+ if(res.ok)return;
+ if(res.status===400){const body=await res.json().catch(()=>null);if(body?.error==='NOT_FOUND')return;}
+ throw Error('k-ID session deletion unavailable');
 }
