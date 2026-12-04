@@ -32,5 +32,18 @@ begin
 end $$;
 revoke all on function public.m610_sync(text,text,timestamptz,boolean,boolean,boolean),public.m610_gate(text,text,boolean,boolean),public.m610_reserve(text,text,text,text,text[],integer,text,text,text,boolean,text,boolean,boolean) from public,anon,authenticated;
 grant execute on function public.m610_sync(text,text,timestamptz,boolean,boolean,boolean),public.m610_gate(text,text,boolean,boolean),public.m610_reserve(text,text,text,text,text[],integer,text,text,text,boolean,text,boolean,boolean) to service_role;
+-- Recheck live memory permission under the same transaction lock as settlement.
+create function public.m610_finish(p_request text,p_outcome text,p_input integer,p_output integer,p_latency integer,p_error text,p_envelope jsonb,p_bytes integer,p_session text) returns boolean language plpgsql security invoker set search_path='' as $
+declare u text;
+begin
+ perform pg_catalog.pg_advisory_xact_lock(410042,4);
+ select user_id into u from public.quota_reservations where request_id=p_request;
+ if p_envelope is not null and (u is null or public.m610_gate(u,p_session,false,true)<>'ok') then
+  p_envelope:=null;p_bytes:=null;
+ end if;
+ return public.m6_finish(p_request,p_outcome,p_input,p_output,p_latency,p_error,p_envelope,p_bytes);
+end $;
+revoke all on function public.m610_finish(text,text,integer,integer,integer,text,jsonb,integer,text) from public,anon,authenticated;
+grant execute on function public.m610_finish(text,text,integer,integer,integer,text,jsonb,integer,text) to service_role;
 notify pgrst,'reload schema';
 commit;
