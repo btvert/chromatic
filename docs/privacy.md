@@ -34,7 +34,7 @@ Operational metadata includes Discord identifiers, model, provider, token counts
 
 ## 6. Account and data deletion
 
-Account deletion removes personal credentials, preferences, stored memory and sessions; recent operational records remain temporarily for quota integrity. Deletion from Chromatic does not delete Discord messages, provider records or copies retained by others. Backup retention and recovery procedures are still subject to operator verification before public launch.
+Account deletion removes personal credentials, preferences, stored memory and sessions; recent operational records remain temporarily for quota integrity. Restricted live age assurance uses k-ID, including its web bot check, and Chromatic stores only a session or challenge reference, coarse adult-proof and permission flags, and check time. k-ID handles verification details under its own notices. Removing live verification or deleting the Chromatic account requests deletion of the linked live k-ID session; unresolved challenges or provider failures may require support to complete deletion. Test and live records are separate; test session detachment does not delete the external test session. Live pilot results do not currently authorize Discord inference. Deletion from Chromatic does not delete Discord messages, provider records or copies retained by others. Backup retention and recovery procedures are still subject to operator verification before public launch.
 
 ## 7. Contact and policy status
 

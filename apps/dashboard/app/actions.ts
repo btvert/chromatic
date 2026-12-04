@@ -1,5 +1,6 @@
 'use server';
 import {authorize,channels,credential,db,me,logout,roles,rpc,memberships,readCredential} from '../lib/server';
+import {removeLiveVerification} from '../lib/kid-live';
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
 import {dashboardPath} from '../lib/routes';
@@ -104,7 +105,7 @@ export async function providerAction(_prev:{ok:boolean;message:string;models?:st
 }
 export async function deleteAccount(_prev:{ok:boolean;message:string},f:FormData):Promise<{ok:boolean;message:string}>{
  if(f.get('confirm')!=='DELETE')return {ok:false,message:'Type DELETE to confirm.'};
- try{const u=await me();await rpc('m6_delete_account',{p_user:u.id});}catch{return {ok:false,message:'Unable to delete account data.'};}
+ try{const u=await me();await removeLiveVerification(u.id,true);await rpc('m6_delete_account',{p_user:u.id});}catch{return {ok:false,message:'Unable to complete account deletion. Retry or contact support@chromatic.bot for assistance with any pending k-ID verification.'};}
  await logout().catch(()=>{});redirect('/');
 }
 export async function saveServerSettings(_prev:{ok:boolean;message:string},f:FormData):Promise<{ok:boolean;message:string}>{

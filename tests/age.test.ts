@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {delivery,sessionEligibility,adultEligible} from '../packages/moderation/age.ts';
-import {claimKid,kidConfig,kidTester,challengeKid,readKidSession,permissionState} from '../apps/dashboard/lib/kid.ts';
+import {claimKid,kidConfig,kidTester,kidLiveTester,deleteKidSession,challengeKid,readKidSession,permissionState} from '../apps/dashboard/lib/kid.ts';
 const session={status:'ACTIVE',ageStatus:'LEGAL_ADULT',ageCategory:'adult',permissions:[{name:'ai-chat',enabled:true,managedBy:'PLAYER'},{name:'ai-memory',enabled:true,managedBy:'PLAYER'}],ageVerification:{platformName:'k-id',verifiedAge:21}};
 test('only fresh verified live adult with chat permission can use adult profile',()=>{
  assert.equal(adultEligible(sessionEligibility(session,'test')),false);
@@ -66,4 +66,17 @@ test('Kai permission opt-in, opt-out, guardian and revocation remain independent
   assert.equal(sessionEligibility(invalid,'test').chat,false);
   assert.equal(sessionEligibility(invalid,'test').adult,false);
  }
+});
+
+test('live credentials and pilot authorization are explicit and separate from test',async()=>{
+ const env={KID_LIVE_API:'https://kai-api.k-id.com/api/v1',NEXT_PUBLIC_KID_LIVE_BASE_URL:'https://kai-api.k-id.com/fapi/v1',KID_LIVE_SECRET_KEY:'kgs_live_'+'fixture',NEXT_PUBLIC_KID_LIVE_PUBLISHABLE_KEY:'kgp_live_'+'fixture',KID_TEST_USER_IDS:'123',KID_LIVE_USER_IDS:'456',KID_LIVE_ENABLED:'true'};
+ const config=kidConfig(env,'live')!;assert.equal(config.environment,'live');assert.equal(kidConfig(env),null);
+ assert.equal(kidConfig({...env,KID_LIVE_SECRET_KEY:'kgs_test_fixture'},'live'),null);
+ assert.equal(kidConfig({...env,KID_LIVE_API:'https://kai-api.test.k-id.com/api/v1'},'live'),null);
+ assert.equal(kidLiveTester('123',env),false);assert.equal(kidLiveTester('456',env),true);assert.equal(kidLiveTester('456',{...env,KID_LIVE_ENABLED:'false'}),false);
+ const id='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+ const transport:typeof fetch=async(url,init)=>{assert.equal(new Headers(init?.headers).get('Authorization'),'Bearer '+config.secret);if(String(url).endsWith('/session/delete')){assert.deepEqual(JSON.parse(String(init?.body)),{sessionId:id});return new Response(null,{status:204});}assert.equal(url,config.api+'/session/get?sessionId='+id);return Response.json({...session,sessionId:id});};
+ assert.equal((await readKidSession(id,config,transport)).environment,'live');
+ await deleteKidSession(id,config,transport);
+ await assert.rejects(deleteKidSession(id,config,async()=>new Response('',{status:503})));
 });

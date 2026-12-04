@@ -1,11 +1,21 @@
 import {sessionEligibility} from '../../../packages/moderation/age.ts';
-export function kidConfig(env:NodeJS.ProcessEnv=process.env){
+export type KidEnvironment='test'|'live';
+export function kidConfig(env:NodeJS.ProcessEnv=process.env,environment:KidEnvironment='test'){
+ if(environment==='live'){
+  const api=env.KID_LIVE_API,secret=env.KID_LIVE_SECRET_KEY,base=env.NEXT_PUBLIC_KID_LIVE_BASE_URL,publishable=env.NEXT_PUBLIC_KID_LIVE_PUBLISHABLE_KEY;
+  if(api!=='https://kai-api.k-id.com/api/v1'||base!=='https://kai-api.k-id.com/fapi/v1'||!secret?.startsWith('kgs_live_')||!publishable?.startsWith('kgp_live_'))return null;
+  return {api,secret,base,publishable,environment:'live' as const};
+ }
  const api=env.KID_API,secret=env.KID_SECRET_KEY,base=env.NEXT_PUBLIC_KID_BASE_URL,publishable=env.NEXT_PUBLIC_KID_PUBLISHABLE_KEY;
- // Test only until live provider configuration and eligibility policy are approved.
+ // Test keys and hosts must remain isolated from live.
  if(api!=='https://kai-api.test.k-id.com/api/v1'||base!=='https://kai-api.test.k-id.com/fapi/v1'||!secret?.startsWith('kgs_test_')||!publishable?.startsWith('kgp_test_'))return null;
  return {api,secret,base,publishable,environment:'test' as const};
 }
 export function kidTester(id:string,env:NodeJS.ProcessEnv=process.env){return (env.KID_TEST_USER_IDS??'').split(',').map(s=>s.trim()).filter(s=>/^\d{1,20}$/.test(s)).includes(id);}
+// Explicit production opt-in; a test allowlist never authorizes live processing.
+export function kidLiveTester(id:string,env:NodeJS.ProcessEnv=process.env){
+ return /^\d{1,20}$/.test(id)&&env.KID_LIVE_ENABLED==='true'&&(env.KID_LIVE_USER_IDS??'').split(',').map(x=>x.trim()).filter(x=>/^\d{1,20}$/.test(x)).includes(id);
+}
 type Config=NonNullable<ReturnType<typeof kidConfig>>;
 const validId=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
 export type Claim={type:'session';sessionId:string}|{type:'challenge';challengeId:string};
@@ -54,6 +64,6 @@ export async function deleteKidSession(sessionId:string,config:Config,transport:
  if(!validId(sessionId))throw Error('Invalid session');
  const res=await transport(config.api+'/session/delete',{method:'POST',headers:{Authorization:'Bearer '+config.secret,'Content-Type':'application/json'},body:JSON.stringify({sessionId}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
  if(res.ok)return;
- if(res.status===400){const body=await res.json().catch(()=>null);if(body?.error==='NOT_FOUND')return;}
+ if(res.status===400||res.status===404){const body=await res.json().catch(()=>null);if(body?.error==='NOT_FOUND'||body?.error?.code==='NOT_FOUND')return;}
  throw Error('k-ID session deletion unavailable');
 }
