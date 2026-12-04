@@ -3,14 +3,14 @@ export type Visibility='public'|'private'|'private-only';
 export type Eligibility={environment:'test'|'live';chat:boolean;memory:boolean;adult:boolean;checkedAt:string};
 export function sessionEligibility(raw:unknown,environment:'test'|'live',now=new Date()):Eligibility{
  const s=raw as {status?:string;ageStatus?:string;ageCategory?:string;permissions?:{name?:string;enabled?:boolean;managedBy?:string}[];ageVerification?:{verifiedAge?:number;platformName?:string};requiredDataProcessingConsentFor?:unknown[]}|null;
- const active=s?.status==='ACTIVE'&&Array.isArray(s.permissions)&&(!s.requiredDataProcessingConsentFor||s.requiredDataProcessingConsentFor.length===0);
+ const active=s?.status==='ACTIVE'&&Array.isArray(s.permissions)&&(s.requiredDataProcessingConsentFor===undefined||Array.isArray(s.requiredDataProcessingConsentFor)&&s.requiredDataProcessingConsentFor.length===0);
  const permitted=(name:string)=>{
   if(!active)return false;
   const matches=s!.permissions!.filter(x=>x?.name===name);
   return matches.length===1&&matches[0].enabled===true&&(matches[0].managedBy==='PLAYER'||matches[0].managedBy==='GUARDIAN');
  };
  const chat=permitted('ai-chat'),memory=chat&&permitted('ai-memory');
- const adult=active===true&&s?.ageStatus==='LEGAL_ADULT'&&s.ageCategory==='adult'&&s.ageVerification?.platformName==='k-id'&&typeof s.ageVerification.verifiedAge==='number'&&s.ageVerification.verifiedAge>=18;
+ const adult=active===true&&s?.ageStatus==='LEGAL_ADULT'&&s.ageCategory==='adult'&&s.ageVerification?.platformName==='k-id'&&typeof s.ageVerification.verifiedAge==='number'&&Number.isFinite(s.ageVerification.verifiedAge)&&s.ageVerification.verifiedAge>=18;
  return {environment,chat,memory,adult:adult===true,checkedAt:now.toISOString()};
 }
 export function adultEligible(e:Eligibility|null,now=Date.now()){return !!e&&e.environment==='live'&&e.chat&&e.adult&&Number.isFinite(Date.parse(e.checkedAt))&&Date.parse(e.checkedAt)<=now&&now-Date.parse(e.checkedAt)<300000;}

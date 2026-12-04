@@ -9,7 +9,7 @@ const error=(message:string,status=409)=>NextResponse.json({ok:false,message},{s
 export async function POST(req:NextRequest){
  if(req.headers.get('origin')!==origin()||!req.headers.get('content-type')?.startsWith('application/json'))return error('Forbidden',403);
  const u=await me().catch(()=>null);if(!u)return error('Sign in first',401);
- if(!kidLiveTester(u.id)||new URL(req.url).origin!==origin())return error('Live pilot is not available.',403);
+ if(!kidLiveTester(u.id)||origin()!=='https://chromatic.bot')return error('Live pilot is not available.',403);
  const config=kidConfig(process.env,'live');if(!config)return error('Live verification configuration unavailable.',503);
  try{
   const body=await req.text();if(body.length>4096)return error('Request too large',413);
@@ -46,7 +46,8 @@ export async function POST(req:NextRequest){
   }
   if(!row.session_id)return error('No confirmed live session.');
   const sessionId=row.session_id;
-  const result=await readKidSession(sessionId,config);
+  const checkedAt=new Date().toISOString();
+  const result={...await readKidSession(sessionId,config),checkedAt};
   await db('kid_live_eligibility',{user_id:'eq.'+u.id,state:'eq.ready',session_id:'eq.'+sessionId,checked_at:'lte.'+result.checkedAt},'PATCH',{chat_allowed:result.chat,memory_allowed:result.memory,adult_verified:result.adult,checked_at:result.checkedAt});
   const current=await liveRow(u.id);
   if(!current||current.state!=='ready'||current.session_id!==sessionId||Date.parse(current.checked_at)!==Date.parse(result.checkedAt))return error('Verification changed. Refresh.');
