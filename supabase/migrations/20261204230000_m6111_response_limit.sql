@@ -95,7 +95,7 @@ begin
   chosen_provider:=split_part(p_choice,':',1);chosen_model:=split_part(p_choice,':',2);
  end if;
  if not public.m6_model_valid(chosen_provider,chosen_model) then return jsonb_build_object('ok',false,'reason','model'); end if;
- safety:='Keep the response concise and complete, under '||greatest(1,s.response_char_limit-150)||' characters when possible. '||safety;
+ safety:=replace(safety,'Follow Discord and provider policies. ','Follow Discord and provider policies. Keep the response concise and complete, under '||greatest(1,s.response_char_limit-150)||' characters when possible. ');
  input_budget:=p_prompt_bytes+octet_length(safety||E'\n\n'||s.system_instructions)+128;
  output_budget:=least(s.output_limit,1024);
  if p_prompt_bytes>4096 or octet_length(s.system_instructions)>4096 or input_budget>least(s.input_limit,8192) or input_budget+output_budget>least(s.context_limit,8192) then
