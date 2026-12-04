@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {delivery,sessionEligibility,adultEligible} from '../packages/moderation/age.ts';
-import {claimKid,kidConfig,kidTester,challengeKid,readKidSession} from '../apps/dashboard/lib/kid.ts';
+import {claimKid,kidConfig,kidTester,challengeKid,readKidSession,permissionState} from '../apps/dashboard/lib/kid.ts';
 const session={status:'ACTIVE',ageStatus:'LEGAL_ADULT',ageCategory:'adult',permissions:[{name:'ai-chat',enabled:true,managedBy:'PLAYER'},{name:'ai-memory',enabled:true,managedBy:'PLAYER'}],ageVerification:{platformName:'k-id',verifiedAge:21}};
 test('only fresh verified live adult with chat permission can use adult profile',()=>{
  assert.equal(adultEligible(sessionEligibility(session,'test')),false);
@@ -33,4 +33,37 @@ test('claim uses test host and server token, rejects pending or forged response'
  assert.deepEqual(await challengeKid(id,config,async()=>Response.json({status:'IN_PROGRESS'})),{status:'PENDING'});
  await assert.rejects(claimKid('opaque-fixture-token',config,async()=>Response.json({type:'challenge',status:'PENDING'})));
  const adultWithoutChat=sessionEligibility({...session,permissions:[]},'live');assert.equal(adultWithoutChat.adult,true);assert.equal(adultEligible(adultWithoutChat),false);
+});
+
+test('Kai permission opt-in, opt-out, guardian and revocation remain independent of adult proof',()=>{
+ const off={...session,permissions:[{name:'ai-chat',enabled:false,managedBy:'PLAYER'},session.permissions[1]]};
+ assert.equal(permissionState(off,'ai-chat'),'disabled');
+ assert.equal(permissionState(off,'ai-memory'),'enabled');
+ assert.equal(sessionEligibility(off,'test').adult,true);
+ assert.equal(sessionEligibility(off,'test').chat,false);
+ assert.equal(sessionEligibility(off,'test').memory,false);
+ assert.equal(permissionState(session,'ai-chat'),'enabled');
+ assert.equal(sessionEligibility(session,'test').chat,true);
+ assert.equal(sessionEligibility(session,'test').memory,true);
+ assert.equal(adultEligible(sessionEligibility(session,'test')),false);
+ const guardian={...session,permissions:[{name:'ai-chat',enabled:false,managedBy:'GUARDIAN'}]};
+ assert.equal(permissionState(guardian,'ai-chat'),'guardian');
+ assert.equal(sessionEligibility(guardian,'test').chat,false);
+ const approved={...guardian,permissions:[{name:'ai-chat',enabled:true,managedBy:'GUARDIAN'}]};
+ assert.equal(sessionEligibility(approved,'test').chat,true);
+ const denied={...session,permissions:[{name:'ai-chat',enabled:true,managedBy:'PROHIBITED'}]};
+ assert.equal(permissionState(denied,'ai-chat'),'prohibited');
+ assert.equal(sessionEligibility(denied,'test').chat,false);
+ assert.equal(permissionState(denied,'ai-memory'),'missing');
+ const malformed={...session,permissions:[{name:'ai-chat',enabled:true}]};
+ assert.equal(permissionState(malformed,'ai-chat'),'unknown');
+ assert.equal(sessionEligibility(malformed,'test').chat,false);
+ const duplicate={...session,permissions:[...session.permissions,session.permissions[0]]};
+ assert.equal(sessionEligibility(duplicate,'test').chat,false);
+ assert.equal(permissionState(duplicate,'ai-chat'),'unknown');
+ for(const invalid of [{...session,status:'REVOKED'},{...session,requiredDataProcessingConsentFor:['x']}]){
+  assert.equal(permissionState(invalid,'ai-chat'),'inactive');
+  assert.equal(sessionEligibility(invalid,'test').chat,false);
+  assert.equal(sessionEligibility(invalid,'test').adult,false);
+ }
 });

@@ -4,7 +4,11 @@ export type Eligibility={environment:'test'|'live';chat:boolean;memory:boolean;a
 export function sessionEligibility(raw:unknown,environment:'test'|'live',now=new Date()):Eligibility{
  const s=raw as {status?:string;ageStatus?:string;ageCategory?:string;permissions?:{name?:string;enabled?:boolean;managedBy?:string}[];ageVerification?:{verifiedAge?:number;platformName?:string};requiredDataProcessingConsentFor?:unknown[]}|null;
  const active=s?.status==='ACTIVE'&&Array.isArray(s.permissions)&&(!s.requiredDataProcessingConsentFor||s.requiredDataProcessingConsentFor.length===0);
- const permitted=(name:string)=>active===true&&s!.permissions!.some(x=>x.name===name&&x.enabled===true&&x.managedBy!=='PROHIBITED');
+ const permitted=(name:string)=>{
+  if(!active)return false;
+  const matches=s!.permissions!.filter(x=>x?.name===name);
+  return matches.length===1&&matches[0].enabled===true&&(matches[0].managedBy==='PLAYER'||matches[0].managedBy==='GUARDIAN');
+ };
  const chat=permitted('ai-chat'),memory=chat&&permitted('ai-memory');
  const adult=active===true&&s?.ageStatus==='LEGAL_ADULT'&&s.ageCategory==='adult'&&s.ageVerification?.platformName==='k-id'&&typeof s.ageVerification.verifiedAge==='number'&&s.ageVerification.verifiedAge>=18;
  return {environment,chat,memory,adult:adult===true,checkedAt:now.toISOString()};

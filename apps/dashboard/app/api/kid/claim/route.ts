@@ -37,6 +37,6 @@ export async function POST(req:NextRequest){
   if(!ref.session_id)throw Error('Missing claimed session');
   const result=await readKidSession(ref.session_id,config);
   await db('kid_test_eligibility',{user_id:'eq.'+u.id,session_id:'eq.'+result.sessionId},'PATCH',{chat_allowed:result.chat,memory_allowed:result.memory,adult_verified:result.adult,checked_at:result.checkedAt});
-  return NextResponse.json({ok:true,adult:result.adult,chat:result.chat,memory:result.memory,message:'Test session confirmed. Live privileges are unchanged.'});
+  return NextResponse.json({ok:true,sessionId:result.sessionId,adult:result.adult,chat:result.chat,memory:result.memory,checkedAt:result.checkedAt,chatState:result.chatState,memoryState:result.memoryState,message:'Test session confirmed. Live privileges are unchanged.'});
  }catch{return NextResponse.json({ok:false,message:'Verification could not be confirmed. Refresh or restart the test.'},{status:400});}
 }

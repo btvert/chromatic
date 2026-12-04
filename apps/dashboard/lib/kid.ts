@@ -29,11 +29,26 @@ export async function challengeKid(challengeId:string,config:Config,transport:ty
  if(result.status==='PENDING'||result.status==='IN_PROGRESS')return {status:'PENDING' as const};
  throw Error('Unexpected challenge response');
 }
+export type PermissionState='enabled'|'disabled'|'guardian'|'prohibited'|'missing'|'inactive'|'unknown';
+// Return coarse, allowlisted states only.
+export function permissionState(raw:unknown,name:'ai-chat'|'ai-memory'):PermissionState{
+ const s=raw as {status?:string;requiredDataProcessingConsentFor?:unknown[];permissions?:{name?:string;enabled?:boolean;managedBy?:string}[]}|null;
+ if(s?.status!=='ACTIVE'||(s.requiredDataProcessingConsentFor&&s.requiredDataProcessingConsentFor.length!==0))return 'inactive';
+ if(!Array.isArray(s.permissions))return 'unknown';
+ const matches=s.permissions.filter(p=>p?.name===name);
+ if(!matches.length)return 'missing';
+ if(matches.length!==1)return 'unknown';
+ const p=matches[0];
+ if(p.managedBy==='PROHIBITED')return 'prohibited';
+ if(typeof p.enabled!=='boolean'||(p.managedBy!=='PLAYER'&&p.managedBy!=='GUARDIAN'))return 'unknown';
+ if(p.enabled)return 'enabled';
+ return p.managedBy==='GUARDIAN'?'guardian':'disabled';
+}
 export async function readKidSession(sessionId:string,config:Config,transport:typeof fetch=fetch){
  if(!validId(sessionId))throw Error('Invalid session');
  const raw=await callKid(config,'/session/get?sessionId='+encodeURIComponent(sessionId),transport) as {sessionId?:string};
  if(raw.sessionId!==sessionId)throw Error('Session mismatch');
- return {sessionId,...sessionEligibility(raw,config.environment)};
+ return {sessionId,...sessionEligibility(raw,config.environment),chatState:permissionState(raw,'ai-chat'),memoryState:permissionState(raw,'ai-memory')};
 }
 export async function deleteKidSession(sessionId:string,config:Config,transport:typeof fetch=fetch){
  if(!validId(sessionId))throw Error('Invalid session');

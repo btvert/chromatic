@@ -8,7 +8,7 @@ import {dashboardPath,workspaceUrl,sourceUrl} from '../lib/routes';
 type User={id:string;username:string;global_name?:string|null;avatar?:string|null};
 export type NavItem={label:string;href:string;icon:IconName};
 export function Brand({href='/'}:{href?:string}={}){return <a className="brand" href={href}><img src="/brand.webp" width="32" height="32" alt=""/>chromatic</a>;}
-const personal:NavItem[]=[{label:'Overview',href:dashboardPath,icon:'home'},{label:'AI providers & preferences',href:'/dashboard#credentials',icon:'key'},{label:'Conversation memory',href:'/dashboard#memory',icon:'memory'},{label:'My usage',href:'/dashboard#usage',icon:'chart'}];
+const personal:NavItem[]=[{label:'Overview',href:dashboardPath,icon:'home'},{label:'Age & permissions',href:'/dashboard#age-assurance',icon:'shield'},{label:'AI providers & preferences',href:'/dashboard#credentials',icon:'key'},{label:'Conversation memory',href:'/dashboard#memory',icon:'memory'},{label:'My usage',href:'/dashboard#usage',icon:'chart'}];
 export function serverItems(id:string):NavItem[]{const url=workspaceUrl(id);return [{label:'General',href:url+'#general',icon:'settings'},{label:'Context & funding',href:url+'#context',icon:'memory'},{label:'Rate limits',href:url+'#limits',icon:'gauge'},{label:'Role policies',href:url+'#roles',icon:'roles'},{label:'AI providers',href:url+'#providers',icon:'key'},{label:'Usage',href:url+'#usage',icon:'chart'}];}
 export function Shell({user,servers,selected,children,available=true}:{user:User;servers:GuildChoice[];selected?:GuildChoice;children:ReactNode;available?:boolean}){
  const items=selected?(available?serverItems(selected.id):[]):personal;
