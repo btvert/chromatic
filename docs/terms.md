@@ -16,7 +16,7 @@ Use the Service only if you meet applicable age, location, legal capacity and ot
 
 Provider eligibility may be narrower than Discord eligibility. Review the selected provider's age, account, regional and usage requirements before using the Service. Availability of a provider does not establish eligibility for every user or deployment.
 
-Age assurance uses k-ID in separate restricted test and live pilot environments. Only approved accounts may participate. Use synthetic details in the test flow only; live verification uses your own accurate information and k-ID's notices. Do not submit another person's information. Neither pilot grants live Discord inference eligibility or adult privileges. Public release, live eligibility requirements and parental authorization remain subject to final review.
+Age assurance uses k-ID in separate restricted test and live pilot environments. Only approved accounts may participate. Use synthetic details in the test flow only; live verification uses your own accurate information and k-ID's notices. Do not submit another person's information. Test records never grant live privileges. During beta, live chat and memory permissions are checked for linked accounts, and verified adults may use the private age-restricted Discord command subject to mandatory safety rules. Public release, live eligibility requirements and parental authorization remain subject to final review.
 
 ## 3. API credentials and authorization
 

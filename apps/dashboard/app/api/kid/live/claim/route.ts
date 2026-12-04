@@ -51,7 +51,7 @@ export async function POST(req:NextRequest){
   await db('kid_live_eligibility',{user_id:'eq.'+u.id,state:'eq.ready',session_id:'eq.'+sessionId,checked_at:'lte.'+result.checkedAt},'PATCH',{chat_allowed:result.chat,memory_allowed:result.memory,adult_verified:result.adult,checked_at:result.checkedAt});
   const current=await liveRow(u.id);
   if(!current||current.state!=='ready'||current.session_id!==sessionId||Date.parse(current.checked_at)!==Date.parse(result.checkedAt))return error('Verification changed. Refresh.');
-  return NextResponse.json({ok:true,sessionId,adult:result.adult,chat:result.chat,memory:result.memory,checkedAt:result.checkedAt,chatState:result.chatState,memoryState:result.memoryState,message:'Live session confirmed. Discord eligibility enforcement is not active.'});
+  return NextResponse.json({ok:true,sessionId,adult:result.adult,chat:result.chat,memory:result.memory,checkedAt:result.checkedAt,chatState:result.chatState,memoryState:result.memoryState,message:'Live session confirmed. The updated beta bot rechecks eligibility before inference.'});
  }catch{
   // Do not expose provider errors or identifiers. Invalidate cached grants on failure.
   await db('kid_live_eligibility',{user_id:'eq.'+u.id,state:'eq.ready'},'PATCH',{chat_allowed:false,memory_allowed:false,adult_verified:false,checked_at:new Date().toISOString()}).catch(()=>{});

@@ -107,7 +107,7 @@ export default function KidWidget({publishableKey,baseUrl,sessionId,challengeId,
     <StatusRow label="AI Memory" value={status.memory?'Permitted':'Not permitted'} detail={(status.memoryState?descriptions[status.memoryState]:'')+(!status.chat&&status.memoryState==='enabled'?' — requires AI Chat in Chromatic':'')||undefined}/>
     <StatusRow label="Last check" value={status.checkedAt?new Date(status.checkedAt).toISOString():'Not available'} detail={confirmed&&!waiting?'Confirmed by Chromatic':'Saved result — not currently confirmed'}/>
    </dl>}
-   <p className="small-note">{live?'Live k-ID permissions are recorded for the restricted pilot. Discord eligibility enforcement is not yet active; the safety profile remains age-appropriate.':'Live safety profile: age-appropriate. Test permissions never change Discord inference or live privileges.'}</p>
+   <p className="small-note">{live?'Live permissions are checked by the updated beta bot. /ask-adult requires verified adult status and an age-restricted channel; mandatory safety checks still apply.':'Live safety profile: age-appropriate. Test permissions never change Discord inference or live privileges.'}</p>
   </section>
   <div className="verify-actions"><button type="button" disabled={waiting} onClick={()=>{if(savedSession)setManual(x=>x+1);else sync();}}>{live?'Refresh verified status':'Refresh verified test status'}</button>
    <button type="button" disabled={waiting} className="secondary" onClick={()=>void restart()}>{live?'Remove live verification':'Restart test'}</button></div>
