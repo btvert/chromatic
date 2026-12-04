@@ -12,13 +12,15 @@ export async function moderate(key:string|undefined,parts:readonly string[],tran
   if(!res.ok)throw new ModerationUnavailable();
   const payload=await res.json() as {results?:{flagged?:unknown;categories?:Record<string,unknown>}[]};
   if(!Array.isArray(payload.results)||payload.results.length!==parts.length)throw new ModerationUnavailable();
-  const flags=new Set<Category>();let blocked=false;
+  const flags=new Set<Category>();let blocked=false,unknownFlag=false;
   for(const row of payload.results){
    if(!row||typeof row.flagged!=='boolean'||!row.categories||categories.some(c=>typeof row.categories![c]!=='boolean'))throw new ModerationUnavailable();
+   if(Object.values(row.categories).some(v=>typeof v!=='boolean'))throw new ModerationUnavailable();
    if(row.flagged||Object.values(row.categories).some(v=>v===true))blocked=true;
+   if(Object.entries(row.categories).some(([c,v])=>v===true&&!categories.includes(c as Category))||(row.flagged&&!categories.some(c=>row.categories![c]===true)))unknownFlag=true;
    for(const c of categories)if(row.categories[c]===true)flags.add(c);
   }
-  return blocked?{allowed:false,categories:[...flags]}:{allowed:true};
+  return blocked?{allowed:false,categories:unknownFlag?[]:[...flags]}:{allowed:true};
  }catch{throw new ModerationUnavailable();}
 }
 export function moderationInputs(prompt:string,instructions:string,history:readonly {role:string;content:string}[]):string[]{

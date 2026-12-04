@@ -11,7 +11,8 @@ import {Database} from './db.ts';
 import {extraCommands} from './commands/catalog.ts';
 import {handleExtra,handleHelpSelect,handleSetupComponent} from './commands/experience.ts';
 import {delivery,type Visibility} from '../../../packages/moderation/age.ts';
-import {moderate,moderationInputs,type Verdict} from '../../../packages/moderation/index.ts';
+import {moderationInputs} from '../../../packages/moderation/index.ts';
+import {evaluateSafety,safetyDelivery,SAFETY_POLICY_VERSION,type SafetyDecision,type SafetyContent,type Stage} from '../../../packages/moderation/context.ts';
 import {chunks,containsLikelyKey} from './policy.ts';
 import {admissionModel,fundingPermitted,fundingSuggestions,maySuggest,modelSuggestions,type SuggestionSettings,type SuggestionRole,type Suggestion} from './suggestions.ts';
 import {packTurn,unpackHistory,type StoredTurn,type Scope} from '../../../packages/encryption/memory.ts';
@@ -48,13 +49,15 @@ async function finish(body:Record<string,unknown>){
 async function recordSafety(request:string,stage:'input'|'output',outcome:'blocked'|'unavailable'|'credential',categories:string[]=[]){
  try{await db.rpc<boolean>('m66_event',{p_request:request,p_stage:stage,p_outcome:outcome,p_categories:categories});}catch(e){failure('moderation metadata',e);}
 }
-async function safetyCheck(request:string,stage:'input'|'output',parts:string[]):Promise<Verdict>{
- let verdict:Verdict;
- try{verdict=await moderate(process.env.CHROMATIC_MODERATION_API_KEY,parts);}catch{
+async function safetyCheck(request:string,stage:Stage,content:SafetyContent):Promise<SafetyDecision>{
+ const start=Date.now();let verdict:SafetyDecision;
+ try{verdict=await evaluateSafety(process.env.CHROMATIC_MODERATION_API_KEY,stage,content);}catch{
+  console.info('Safety decision',{request,stage,policy:SAFETY_POLICY_VERSION,profile:'age-appropriate',decision:'unavailable',latencyMs:Date.now()-start});
   await recordSafety(request,stage,'unavailable');
   throw new RequestError('Safety checks are temporarily unavailable. No unverified response will be delivered. '+(stage==='output'?'The provider may have charged for this request.':'Try again later.'));
  }
- if(!verdict.allowed)await recordSafety(request,stage,'blocked',verdict.categories);
+ console.info('Safety decision',{request,stage,policy:SAFETY_POLICY_VERSION,profile:'age-appropriate',decision:verdict.audience==='general'?'allow':verdict.audience==='adult'?'age-restricted':'blocked',source:verdict.source,categories:verdict.categories,latencyMs:Date.now()-start});
+ if(verdict.audience!=='general')await recordSafety(request,stage,'blocked',verdict.categories);
  return verdict;
 }
 async function recheck(guild:string,user:string){
@@ -79,8 +82,10 @@ async function infer(request:string,guild:string,user:string,channel:string,role
  stage='input moderation';
  const parts=moderationInputs(prompt,a.custom_instructions,history);
  if(parts.some(containsLikelyKey)){await recordSafety(request,'input','credential');throw new RequestError('Possible credential in prompt, instructions or context. Remove it and clear saved memory if needed.');}
- const input=await safetyCheck(request,'input',parts);
- if(!input.allowed)throw new RequestError(input.categories.some(c=>c.startsWith('self-harm'))?'This request was blocked by safety checks. If you are in immediate danger, contact local emergency services or someone you trust.':'This request was blocked by Chromatic safety checks. No AI inference was sent. Contact support@chromatic.bot if you believe this is an error.');
+ const safetyContent:SafetyContent={prompt,instructions:a.custom_instructions,history};
+ const input=await safetyCheck(request,'input',safetyContent);
+ // Test age assurance is deliberately disconnected from live inference.
+ if(input.audience!=='general')throw new RequestError(input.categories.some(c=>c.startsWith('self-harm'))?'This request was blocked by safety checks. If you are in immediate danger, contact local emergency services or someone you trust.':'This request was blocked by Chromatic safety checks. No AI inference was sent. Contact support@chromatic.bot if you believe this is an error.');
  stage='credential retrieval';let credential:ProviderCredential;
  try{credential=await db.credential(a.funding,a.funding==='guild'?guild:user,a.provider);}catch{throw new RequestError('The selected API key is unavailable. Use /keys for personal keys or ask a server manager to configure a server key.');}
  await recheck(guild,user);
@@ -91,10 +96,10 @@ async function infer(request:string,guild:string,user:string,channel:string,role
  settlement={p_request:request,p_outcome:'success',p_input:result.inputTokens,p_output:result.outputTokens,p_latency:Date.now()-started,p_error:null,p_envelope:null,p_bytes:null};
  stage='output moderation';
  if(containsLikelyKey(result.answer)){await recordSafety(request,'output','credential');throw new RequestError('The response was withheld because it may contain a credential. Provider charges may apply.');}
- const output=await safetyCheck(request,'output',[result.answer]);
- if(!output.allowed)throw new RequestError('The response was withheld by Chromatic safety checks. Provider charges may apply. Contact support@chromatic.bot to raise a concern.');
+ const output=await safetyCheck(request,'output',{...safetyContent,answer:result.answer});
+ if(output.audience!=='general')throw new RequestError('The response was withheld by Chromatic safety checks. Provider charges may apply. Contact support@chromatic.bot to raise a concern.');
  await recheck(guild,user);
- const finalDelivery=delivery(await visibility(guild),privateMemory?true:privateReply,false,true,true,slash);if(finalDelivery==='use-slash'||finalDelivery==='withhold')throw new RequestError('Response visibility changed. Use /ask. Provider charges may apply.');
+ const finalDelivery=safetyDelivery(await visibility(guild),privateMemory?true:privateReply,false,input,output,slash);if(finalDelivery==='use-slash'||finalDelivery==='withhold')throw new RequestError('Response visibility changed. Use /ask. Provider charges may apply.');
  let turn:ReturnType<typeof packTurn>=null;
  if(a.remember&&finalDelivery==='public')try{turn=packTurn(scope,request,prompt,result.answer,memoryKey);}catch(e){failure('memory encryption',e);}
  settlement={p_request:request,p_outcome:'success',p_input:result.inputTokens,p_output:result.outputTokens,p_latency:Date.now()-started,p_error:null,p_envelope:turn?.envelope??null,p_bytes:turn?.bytes??null};
