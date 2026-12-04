@@ -99,7 +99,7 @@ export default function KidWidget({publishableKey,baseUrl,sessionId,challengeId,
    </section>}
   </KidCoreProvider>
   <section className="verify-section verify-results" aria-label="Chromatic verification status" aria-busy={waiting}>
-   <div className="verify-heading"><h2>{live?'Chromatic live status':'Chromatic test status'}</h2><span className="verify-tag">{confirmed&&!waiting?'Server confirmed':waiting?'Checking':live?'Live pilot':'Test only'}</span></div>
+   <div className="verify-heading"><h2>{live?'Chromatic live status':'Chromatic test status'}</h2><span className="verify-tag">{confirmed&&!waiting?'Server confirmed':waiting?'Checking':live?'Live verification':'Test only'}</span></div>
    <p role="status">{resetting?'Removing saved session…':busy?'Confirming with k-ID…':message}</p>
    {status&&<dl className="verify-status">
     <StatusRow label="Age verification" value={status.adult?'Adult proof recorded':'Adult proof not recorded'}/>

@@ -11,10 +11,13 @@ export function kidConfig(env:NodeJS.ProcessEnv=process.env,environment:KidEnvir
  if(api!=='https://kai-api.test.k-id.com/api/v1'||base!=='https://kai-api.test.k-id.com/fapi/v1'||!secret?.startsWith('kgs_test_')||!publishable?.startsWith('kgp_test_'))return null;
  return {api,secret,base,publishable,environment:'test' as const};
 }
-export function kidTester(id:string,env:NodeJS.ProcessEnv=process.env){return (env.KID_TEST_USER_IDS??'').split(',').map(s=>s.trim()).filter(s=>/^\d{1,20}$/.test(s)).includes(id);}
+export function kidTester(id:string,env:NodeJS.ProcessEnv=process.env){
+ if(env.KID_TEST_ENABLED!=='true'||env.VERCEL_ENV==='production')return false;
+ try{if(!env.DASHBOARD_URL||['chromatic.bot','www.chromatic.bot'].includes(new URL(env.DASHBOARD_URL).hostname))return false;}catch{return false;}
+ return (env.KID_TEST_USER_IDS??'').split(',').map(s=>s.trim()).filter(s=>/^\d{1,20}$/.test(s)).includes(id);}
 // Explicit production opt-in; a test allowlist never authorizes live processing.
 export function kidLiveTester(id:string,env:NodeJS.ProcessEnv=process.env){
- return /^\d{1,20}$/.test(id)&&env.KID_LIVE_ENABLED==='true'&&(env.KID_LIVE_USER_IDS??'').split(',').map(x=>x.trim()).filter(x=>/^\d{1,20}$/.test(x)).includes(id);
+ return /^\d{1,20}$/.test(id)&&env.KID_LIVE_ENABLED==='true'&&(env.KID_LIVE_ACCESS==='all'||(env.KID_LIVE_USER_IDS??'').split(',').map(x=>x.trim()).filter(x=>/^\d{1,20}$/.test(x)).includes(id));
 }
 type Config=NonNullable<ReturnType<typeof kidConfig>>;
 const validId=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);

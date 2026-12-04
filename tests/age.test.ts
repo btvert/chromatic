@@ -23,7 +23,7 @@ test('visibility policy cannot be overridden or publish adult-only material',()=
 test('claim uses test host and server token, rejects pending or forged response',async()=>{
  const config=kidConfig({KID_API:'https://kai-api.test.k-id.com/api/v1',NEXT_PUBLIC_KID_BASE_URL:'https://kai-api.test.k-id.com/fapi/v1',KID_SECRET_KEY:'kgs_test_'+'fixture',NEXT_PUBLIC_KID_PUBLISHABLE_KEY:'kgp_test_'+'fixture'})!;
  assert.ok(config);assert.equal(kidConfig({...process.env,KID_API:'https://example.com'}),null);
- assert.equal(kidTester('123',{KID_TEST_USER_IDS:'123,456'}),true);assert.equal(kidTester('123',{}),false);
+ assert.equal(kidTester('123',{KID_TEST_ENABLED:'true',DASHBOARD_URL:'http://localhost:3000',KID_TEST_USER_IDS:'123,456'}),true);assert.equal(kidTester('123',{}),false);
  const id='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';let n=0;
  const transport:typeof fetch=async(url,init)=>{assert.equal(init?.redirect,'error');assert.equal(new Headers(init?.headers).get('Authorization'),'Bearer '+config.secret);n++;if(n===1){assert.equal(url,config.api+'/client/claim');return Response.json({type:'session',status:'PASS',sessionId:id});}assert.equal(url,config.api+'/session/get?sessionId='+id);return Response.json({...session,sessionId:id});};
  const claim=await claimKid('opaque-fixture-token',config,transport);assert.equal(claim.type,'session');if(claim.type!=='session')throw Error('Wrong claim');const result=await readKidSession(claim.sessionId,config,transport);
@@ -79,4 +79,16 @@ test('live credentials and pilot authorization are explicit and separate from te
  assert.equal((await readKidSession(id,config,transport)).environment,'live');
  await deleteKidSession(id,config,transport);
  await assert.rejects(deleteKidSession(id,config,async()=>new Response('',{status:503})));
+});
+
+test('production test routes stay closed even with old credentials; open live access requires explicit enablement',()=>{
+ const testEnv={KID_TEST_ENABLED:'true',KID_TEST_USER_IDS:'123',DASHBOARD_URL:'http://localhost:3000'};
+ assert.equal(kidTester('123',testEnv),true);
+ assert.equal(kidTester('123',{...testEnv,VERCEL_ENV:'production'}),false);
+ assert.equal(kidTester('123',{...testEnv,DASHBOARD_URL:'https://chromatic.bot'}),false);
+ assert.equal(kidTester('123',{...testEnv,KID_TEST_ENABLED:'false'}),false);
+ assert.equal(kidLiveTester('456',{KID_LIVE_ENABLED:'true',KID_LIVE_ACCESS:'all'}),true);
+ assert.equal(kidLiveTester('456',{KID_LIVE_ENABLED:'false',KID_LIVE_ACCESS:'all'}),false);
+ assert.equal(kidLiveTester('bad',{KID_LIVE_ENABLED:'true',KID_LIVE_ACCESS:'all'}),false);
+ assert.equal(kidLiveTester('456',{KID_LIVE_ENABLED:'true'}),false);
 });

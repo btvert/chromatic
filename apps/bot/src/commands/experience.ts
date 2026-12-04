@@ -20,7 +20,7 @@ const invite=(app:string)=>'https://discord.com/oauth2/authorize?client_id='+app
 const buttons=(c:Context,guild?:string)=>new ActionRowBuilder<ButtonBuilder>().addComponents(link('Dashboard',dash(guild)),link('Support',support()),link('Invite',invite(c.app)),link('Source',source),link('Privacy',site+'/privacy'));
 const text=(s:string)=>s.slice(0,1900);
 const safe=(s:string)=>s.replace(/[\x00-\x1f\x7f]/g,' ').slice(0,100);
-const format=(s:Settings|undefined)=>s?'Enabled: '+s.enabled+'\nDefault model: '+(s.model?s.provider+' / '+s.model:'Not set')+'\nFunding: '+s.allowed_funding+' / default '+(s.funding_source??'not set')+'\nChannels: '+s.allowed_channels.length+'\nThread access: '+(s.thread_mode??'channel')+'\nMemory allowed: '+s.memory_enabled+'\nOptional models: '+s.allowed_models.length:'No server configuration. Run /setup.';
+const format=(s:Settings|undefined)=>s?'Enabled: '+s.enabled+'\nDefault model: '+(s.model?s.provider+' / '+s.model:'Not set')+'\nFunding: '+s.allowed_funding+' / default '+(s.funding_source??'not set')+'\nChannels: '+s.allowed_channels.length+'\nThread access: '+(s.thread_mode??'channel')+'\nMemory allowed: '+s.memory_enabled+'\nResponse character limit: '+(s.response_char_limit??2000)+'\nOptional models: '+s.allowed_models.length:'No server configuration. Run /setup.';
 const helpSections:Record<string,[string,string]> = {
  start:['Getting started','Use /setup if you manage the server. Add a provider key at the dashboard (never paste a key in Discord), configure channels, roles and a model. Review /privacy, run /consent accept:true, then use /ask. Your provider may charge you.'],
  ai:['AI and models','/ask prompt [funding] [model] [private] — ask an approved model. /models — list compatible models. Mention the bot or use the configured prefix if enabled. Private replies do not use or save conversation memory. /ask-adult requires live adult verification, an age-restricted Discord channel and always replies privately.'],
@@ -68,7 +68,7 @@ export async function handleExtra(i:ChatInputCommandInteraction,c:Context){
  const reply=async(s:string)=>{await i.editReply({content:text(s),allowedMentions:noMentions});};
  const admin=adminCommands.has(name)||name==='usage'&&i.options.getString('scope')==='server';
  if(admin&&!await liveAdmin(i)){await reply('Manage Server permission is required.');return true;}
- if(name==='verify'){await i.editReply({content:'Manage live k-ID age and AI permissions. Adult-only requests require /ask-adult in an age-restricted channel. Test results never unlock adult privileges.',components:[new ActionRowBuilder<ButtonBuilder>().addComponents(link('Age & permissions',site+'/verify/live'))],allowedMentions:noMentions});return true;}
+ if(name==='verify'){await i.editReply({content:'Manage live k-ID age and AI permissions. Adult-only requests require /ask-adult in an age-restricted channel. Test results never unlock adult privileges.',components:[new ActionRowBuilder<ButtonBuilder>().addComponents(link('Age & permissions',site+'/verify'))],allowedMentions:noMentions});return true;}
  if(name==='report'){await reply('Report Chromatic abuse or inappropriate output privately to support@chromatic.bot. Include the Discord message link, approximate time and brief description when safe. Do not forward illegal material, API keys or sensitive transcripts. Use Discord reporting for violations of its rules. Appeals about blocked requests or suspensions may use the same email.');return true;}
  if(name==='consent'){
   const accept=i.options.getBoolean('accept');

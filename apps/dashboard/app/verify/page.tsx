@@ -1,15 +1,21 @@
 import type {Metadata} from 'next';
-import {me,db} from '../../lib/server';
-import {kidConfig,kidTester} from '../../lib/kid';
+import {me,origin} from '../../lib/server';
+import {kidConfig,kidLiveTester} from '../../lib/kid';
+import {liveRow} from '../../lib/kid-live';
 import {Brand} from '../shell';
 import Theme from '../theme';
 import KidWidget from './widget';
+import RetryRemoval from './live/retry';
 export const dynamic='force-dynamic';
-export const metadata:Metadata={title:'Age & permissions | chromatic',robots:{index:false,follow:false}};
-export default async function Verify(){
+export const metadata:Metadata={title:'Live age & permissions | chromatic',robots:{index:false,follow:false}};
+export default async function LiveVerify(){
  const u=await me().catch(()=>null);
- const config=kidConfig();
- const permitted=!!u&&kidTester(u.id);
- const rows=permitted?await db<{session_id:string|null;challenge_id:string|null;adult_verified:boolean;chat_allowed:boolean;memory_allowed:boolean;checked_at:string}[]>('kid_test_eligibility',{user_id:'eq.'+u!.id,select:'session_id,challenge_id,adult_verified,chat_allowed,memory_allowed,checked_at'}).catch(()=>[]):[];
- return <div className="marketing"><header className="marketing-header"><div className="marketing-header-inner"><Brand/><nav className="marketing-nav"><Theme/><a href="/dashboard">Dashboard</a></nav></div></header><main className="marketing-main verify-main"><section className="marketing-section verify-page"><div className="verify-intro"><span className="verify-tag">Restricted test</span><h1>Age &amp; permissions</h1><p>Default safety profile: age-appropriate. This is a restricted k-ID test integration. Test results cannot grant live inference or adult privileges.</p><p>Use synthetic test details only; do not submit real identity documents or a real minor's information. k-ID processes age assurance separately under its own policies. <a href="/privacy">Privacy Notice</a> · <a href="/terms">Terms of Service</a></p></div>{!u?<a className="primary-link" href="/auth/login">Sign in with Discord, then return here</a>:!permitted?<p>Age assurance testing is currently limited to approved test accounts.</p>:!config?<p>Test verification configuration unavailable.</p>:<KidWidget publishableKey={config.publishable} baseUrl={config.base} sessionId={rows[0]?.session_id??undefined} challengeId={rows[0]?.challenge_id??undefined} initial={rows[0]?.session_id?{adult:rows[0].adult_verified,chat:rows[0].chat_allowed,memory:rows[0].memory_allowed,checkedAt:rows[0].checked_at}:null}/>}</section></main></div>;
+ const permitted=!!u&&kidLiveTester(u.id)&&origin()==='https://chromatic.bot';
+ const config=kidConfig(process.env,'live');
+ let row:Awaited<ReturnType<typeof liveRow>>=null,failed=false;
+ if(permitted){try{row=await liveRow(u!.id);}catch{failed=true;}}
+ return <div className="marketing"><header className="marketing-header"><div className="marketing-header-inner"><Brand/><nav className="marketing-nav"><Theme/><a href="/dashboard">Dashboard</a></nav></div></header><main className="marketing-main verify-main"><section className="marketing-section verify-page">
+ <div className="verify-intro"><span className="verify-tag">Live age assurance</span><h1>Age &amp; permissions</h1><p>This is real production age assurance, not a simulation. k-ID processes age and permissions under its own notices. Chromatic stores a session or challenge reference and coarse eligibility, not your identity documents or date of birth. Participation is optional; do not submit another person's information. The updated beta bot checks these permissions before inference. Verified adults can use /ask-adult in age-restricted channels; all adult command replies are private.</p><p><a href="/privacy">Privacy Notice</a> · <a href="/terms">Terms of Service</a></p></div>
+ {!u?<a className="primary-link" href="/auth/login">Sign in with Discord, then return here</a>:!permitted?<p>Live verification is not currently enabled for this account.</p>:!config||failed?<p>Live verification is temporarily unavailable.</p>:row?.state==='claiming'?<p>A live claim is awaiting reconciliation. Contact support@chromatic.bot before trying again.</p>:row?.state==='deleting'?<div className="dashboard-card"><p>Live verification removal is pending. Retry removal or contact support if the provider cannot confirm deletion.</p><RetryRemoval/><a href="/dashboard">Return to dashboard</a></div>:<KidWidget environment="live" publishableKey={config.publishable} baseUrl={config.base} sessionId={row?.state==='ready'?row.session_id??undefined:undefined} challengeId={row?.state==='ready'?row.challenge_id??undefined:undefined} initial={row?.state==='ready'&&row.session_id?{adult:row.adult_verified,chat:row.chat_allowed,memory:row.memory_allowed,checkedAt:row.checked_at}:null}/>}
+ </section></main></div>;
 }
