@@ -44,6 +44,6 @@ jobs:
           for migration in supabase/migrations/*.sql; do
             docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 < "$migration"
           done
-          for test in tests/m6.sql tests/m65.sql tests/m66.sql tests/m66_moderation.sql tests/m67.sql tests/m69.sql tests/m610.sql; do
+          for test in tests/m6.sql tests/m65.sql tests/m66.sql tests/m66_moderation.sql tests/m67.sql tests/m69.sql tests/m610.sql tests/m6111.sql; do
             docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 < "$test"
           done

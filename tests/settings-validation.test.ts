@@ -19,7 +19,7 @@ test('both funding sources can be default when both are allowed; single-source c
  assert.match(fundingConflict('both',null)??'',/default funding/);
 });
 test('named numeric limits accept existing bounds and reject invalid values with field-specific errors',()=>{
- assert.equal(limits.length,8);
+ assert.equal(limits.length,9);
  for(const [,label,min,max,initial] of limits){
   assert.equal(namedInteger(String(min),min,max,label),min);
   assert.equal(namedInteger(String(max),min,max,label),max);

@@ -3,6 +3,7 @@ import {integerField} from '../../../packages/rate-limits/index.ts';
 export const limits=[
  ['input_limit','Input budget (bytes + overhead)',256,8192,4096,'Maximum conservative input budget, including UTF-8 bytes for instructions, the prompt, saved history and framing overhead.'],
  ['output_limit','Output tokens',1,1024,1024,'Maximum generated output tokens per request; providers may return fewer.'],
+ ['response_char_limit','Maximum response length (characters)',2000,10000,2000,'Total delivered characters including the provider footer and any shortening notice. Discord messages remain limited to 2,000 characters each. Output token and context limits still apply.'],
  ['cooldown_seconds','Cooldown seconds',2,300,10,'Minimum time between a member’s requests in this server. Failed attempts may count.'],
  ['user_rpm','Requests/minute per member',1,30,6,'Maximum attempts per member in a rolling minute, subject to stricter role and service limits.'],
  ['guild_rpm','Requests/minute per server',1,120,30,'Maximum attempts across this server in a rolling minute.'],

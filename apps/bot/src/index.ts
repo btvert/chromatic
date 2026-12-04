@@ -18,6 +18,7 @@ import {noteSafetyAvailability,prefixFailure} from './safety-health.ts';
 import {safetyDiagnostic} from '../../../packages/moderation/diagnostics.ts';
 import {evaluateSafety,safetyDelivery,SAFETY_POLICY_VERSION,type SafetyDecision,type SafetyContent,type Stage} from '../../../packages/moderation/context.ts';
 import {chunks,containsLikelyKey} from './policy.ts';
+import {formatResponse} from './response-length.ts';
 import {deliverSlashResponse,publicResponseAllowed,responseAudience,DeliveryWithheld} from './response-delivery.ts';
 import {admissionModel,fundingPermitted,fundingSuggestions,maySuggest,modelSuggestions,type SuggestionSettings,type SuggestionRole,type Suggestion} from './suggestions.ts';
 import {packTurn,unpackHistory,type StoredTurn,type Scope} from '../../../packages/encryption/memory.ts';
@@ -35,7 +36,7 @@ const db=new Database(url,secret,key);
 type Settings={enabled:boolean;model:string|null;prefix:string;allowed_channels:string[];system_instructions:string;input_limit:number;output_limit:number;cooldown_seconds:number;funding_source:string|null;thread_mode?:string;response_visibility?:Visibility};
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,...(prefixEnabled?[GatewayIntentBits.MessageContent]:[])]});
 const mentions={parse:[] as never[],repliedUser:false};
-type Admission={ok:false;reason:string}|{ok:true;model:string;provider:ProviderId;instructions:string;custom_instructions:string;output_limit:number;funding:'personal'|'guild';reserved_tokens:number;history:StoredTurn[];remember:boolean};
+type Admission={ok:false;reason:string}|{ok:true;model:string;provider:ProviderId;instructions:string;custom_instructions:string;output_limit:number;response_char_limit?:number;funding:'personal'|'guild';reserved_tokens:number;history:StoredTurn[];remember:boolean};
 function failure(stage:string,error:unknown){
  const e=error as {code?:unknown;status?:unknown;name?:unknown}|null;
  const name=e?.name;
@@ -116,18 +117,25 @@ async function infer(request:string,guild:string,user:string,channel:string,role
  settlement={p_request:request,p_outcome:'success',p_input:result.inputTokens,p_output:result.outputTokens,p_latency:Date.now()-started,p_error:null,p_envelope:null,p_bytes:null};
  stage='output moderation';
  if(containsLikelyKey(result.answer)){await recordSafety(request,'output','credential');throw new RequestError('The response was withheld because it may contain a credential. Provider charges may apply.');}
- const output=await safetyCheck(request,'output',{...safetyContent,answer:result.answer},adultCommand);
+ let output=await safetyCheck(request,'output',{...safetyContent,answer:result.answer},adultCommand);
  if(output.audience==='adult'&&!adultCommand&&access.adult)throw new RequestError('This response requires /ask-adult in an age-restricted channel. Provider charges may apply.');
  if(!allowsAudience(output.audience,adultCommand,access))throw new RequestError('The response was withheld by Chromatic safety checks. Provider charges may apply. Contact support@chromatic.bot to raise a concern.');
+ const footer='\n\n— '+(a.funding==='personal'?'Personal':'Server')+' API key · '+providerNames[a.provider]+' / '+a.model;
+ const display=formatResponse(result.answer,footer,a.response_char_limit);
+ if(display.truncated){
+  const shortened=await safetyCheck(request,'output',{...safetyContent,answer:display.body},adultCommand);
+  if(!allowsAudience(shortened.audience,adultCommand,access))throw new RequestError('The shortened response was withheld by Chromatic safety checks. Provider charges may apply.');
+  if(responseAudience(output,shortened)==='adult')output={...output,audience:'adult'};
+ }
  await verifyAccess(guild,user,access,adultCommand,usedMemory);
  const finalDelivery=safetyDelivery(await visibility(guild),privateMemory?true:privateReply,adultCommand&&access.adult,input,output,slash);if(finalDelivery==='use-slash'||finalDelivery==='withhold')throw new RequestError('Response visibility changed. Use /ask. Provider charges may apply.');
  let turn:ReturnType<typeof packTurn>=null;
- if(usedMemory&&finalDelivery==='public')try{turn=packTurn(scope,request,prompt,result.answer,memoryKey);}catch(e){failure('memory encryption',e);}
+ if(usedMemory&&finalDelivery==='public')try{turn=packTurn(scope,request,prompt,display.body,memoryKey);}catch(e){failure('memory encryption',e);}
  settlement={p_request:request,p_outcome:'success',p_input:result.inputTokens,p_output:result.outputTokens,p_latency:Date.now()-started,p_error:null,p_envelope:turn?.envelope??null,p_bytes:turn?.bytes??null};
  stage='quota reconciliation';
  if(!await finish(settlement,access.sessionId))throw new Error('Reservation unavailable');
  await verifyAccess(guild,user,access,adultCommand,usedMemory);
- return {access,adultCommand,usedMemory,answer:result.answer+'\n\n— '+(a.funding==='personal'?'Personal':'Server')+' API key · '+providerNames[a.provider]+' / '+a.model,private:finalDelivery==='private',audience:responseAudience(input,output)};
+ return {access,adultCommand,usedMemory,answer:display.text,private:finalDelivery==='private',audience:responseAudience(input,output)};
  }catch(error){
  failure(stage,error);
  if(reserved)try{await finish(settlement??{p_request:request,p_outcome:dispatched?'failure':'release',p_input:0,p_output:0,p_latency:Date.now()-started,p_error:error instanceof ProviderError?error.code:null,p_envelope:null,p_bytes:null},access.sessionId);}catch(e){failure('quota recovery',e);}
