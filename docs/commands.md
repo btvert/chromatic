@@ -77,3 +77,6 @@ Advanced analytics, credential editing, private account deletion and future bill
 ## M6.7 test foundation
 
 See [age assurance operations](age-assurance.md). /verify opens a restricted Kai test age gate; test results cannot unlock adult privileges. /config visibility mode:public|private|private-only and the dashboard control delivery. Default youth instructions are enforced in admission; full teen semantic classification, live permission and parental consent enforcement, automatic adult private routing activation, and legal review remain outstanding. Public runtime is blocked pending these gates. Production migration and live tests pending.
+
+### M6.11.1
+/verify opens production age assurance; /verify/live redirects there. /ask-adult stays age-restricted and ephemeral. /config limits limit:response_char_limit value:4000 configures the total response character budget (2,000–10,000, default 2,000), including the footer. The provider output token limit is separate. Long answers may be shortened and messages are split at natural boundaries where practical; code blocks crossing message boundaries may not render as a single block.
