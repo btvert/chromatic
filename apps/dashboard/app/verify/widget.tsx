@@ -8,7 +8,7 @@ type Status={adult:boolean;chat:boolean;memory:boolean;checkedAt?:string;chatSta
 type Result=Partial<Status>&{ok?:boolean;message?:string;pending?:boolean;sessionId?:string};
 const descriptions:Record<PermissionState,string>={enabled:'Enabled by k-ID',disabled:'Off — follow the k-ID permission control to verify or enable',guardian:'Off — guardian approval required',prohibited:'Not available under k-ID policy',missing:'Not returned by k-ID',inactive:'Session inactive or consent outstanding',unknown:'Permission not confirmed by k-ID'};
 // CSS custom properties follow the existing Chromatic theme without remounting the SDK.
-const appearance={variables:{colorPrimary:'var(--button)',colorOnPrimary:'var(--button-text)',colorText:'var(--text)',colorTextMuted:'var(--muted)',colorSurface:'var(--surface)',colorSurfaceMuted:'var(--panel)',colorBorder:'var(--border)',colorDanger:'var(--danger)',radius:8}};
+const appearance={variables:{colorPrimary:'var(--button)',colorOnPrimary:'var(--button-text)',colorText:'var(--text)',colorTextMuted:'var(--muted)',colorSurface:'var(--surface)',colorSurfaceMuted:'var(--panel)',colorBorder:'var(--border)',colorDanger:'var(--danger)',radius:'8px'}};
 
 function PermissionSync({sync,manual}:{sync:()=>void;manual:number}){
  const {permissions,isLoaded,challenge,refresh}=useKidPermissionSettings();
