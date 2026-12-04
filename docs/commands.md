@@ -19,7 +19,7 @@ Chromatic is an AI access service, not a source of free provider credits. API ke
 | /status | Server configuration and release mode. |
 | /about | Product, license, and links. |
 | /invite | Installation link. |
-| /support | Official support invite when configured; otherwise public GitHub issues. Never share secrets or private prompts. |
+| /support | Official support invite when configured; otherwise public GitHub issues. Private contact: support@chromatic.bot. Never share secrets or private prompts. |
 | /dashboard | Secure website link. |
 | /privacy | Data handling, privacy and terms links. |
 

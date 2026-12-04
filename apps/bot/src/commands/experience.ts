@@ -41,7 +41,7 @@ async function liveAdmin(i:ChatInputCommandInteraction|Component){
 }
 async function current(c:Context,guild:string){return (await c.db.rows<Settings>('guild_settings',{guild_id:guild}))[0];}
 async function rolePolicies(c:Context,guild:string){return c.db.rows<Role>('role_policies',{guild_id:guild},{select:'role_id,allowed,requests_per_minute'});}
-async function keyProviders(c:Context,scope:'guild'|'user',id:string){return new Set((await c.db.rows<{provider:string;key_version:number}>('credentials',{[scope+'_id']:id},{select:'provider,key_version'})).filter(x=>x.key_version===1).map(x=>x.provider));}
+async function keyProviders(c:Context,scope:'guild'|'user',id:string){return new Set((await c.db.rows<{provider:string;key_version:number}>('credentials',{[scope+'_id']:id},{select:'provider,key_version'})).filter(x=>x.key_version===1&&isProvider(x.provider)).map(x=>x.provider));}
 async function check(c:Context,i:ChatInputCommandInteraction|Component,s:Settings|undefined){
  const guild=i.guildId!;const [roles,keys,service,member]=await Promise.all([rolePolicies(c,guild),keyProviders(c,'guild',guild),c.db.rows<{inference_enabled:boolean}>('service_controls',{singleton:'true'},{select:'inference_enabled'}),i.guild!.members.fetch({user:i.user.id,force:true})]);
  const roleIds=[...member.roles.cache.keys()];
@@ -70,7 +70,7 @@ export async function handleExtra(i:ChatInputCommandInteraction,c:Context){
  if(name==='ping'){await reply('Chromatic is responding. Discord gateway heartbeat: '+Math.max(0,Math.round(c.client.ws.ping))+' ms.');return true;}
  if(name==='about'){await i.editReply({content:'chromatic · Discord release candidate\nOpen source (AGPL-3.0-only). BYOK AI access; provider charges are separate. Runtime: '+c.mode,components:[buttons(c)],allowedMentions:noMentions});return true;}
  if(name==='invite'||name==='dashboard'||name==='support'||name==='privacy'){
-  const messages:Record<string,string>={invite:'Invite Chromatic using least-privilege permissions. Hosted access is subject to release mode.',dashboard:'Manage your account, providers and servers on the authenticated website.',support:'Get help. Do not post credentials, private messages or personal data in public issues.',privacy:'Prompts go to the selected provider. Optional saved context expires after 24 hours; Discord messages are not deleted by memory commands. See the Privacy Notice and Terms of Service: '+site+'/terms'};
+  const messages:Record<string,string>={invite:'Invite Chromatic using least-privilege permissions. Hosted access is subject to release mode.',dashboard:'Manage your account, providers and servers on the authenticated website.',support:'Get help via the support server or contact support@chromatic.bot privately for support, privacy, abuse or security concerns. Never send API keys or post private information publicly.',privacy:'Prompts go to the selected provider. Optional saved context expires after 24 hours; Discord messages are not deleted by memory commands. Private contact: support@chromatic.bot. See the Privacy Notice and Terms of Service: '+site+'/terms'};
   await i.editReply({content:messages[name],components:[buttons(c)],allowedMentions:noMentions});return true;
  }
  if(name==='keys'||name==='profile'){

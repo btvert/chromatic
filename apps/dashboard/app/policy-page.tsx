@@ -15,6 +15,6 @@ export default function PolicyPage({kind}:{kind:'terms'|'privacy'}){
    <nav className="policy-contents" aria-label="On this page"><h2>Contents</h2><ul>{policy.sections.map(s=><li key={s.id}><a href={'#'+s.id}>{s.title}</a></li>)}</ul></nav>
    <article className="policy-article" aria-label={policy.title}>{policy.sections.map(s=><section id={s.id} key={s.id} aria-labelledby={s.id+'-heading'}><h2 id={s.id+'-heading'}>{s.title}</h2>{s.paragraphs.map((p,i)=><p key={i}>{p}</p>)}</section>)}<section aria-labelledby="references-heading"><h2 id="references-heading">Related policies and references</h2><ul>{policy.links.map(l=><li key={l.href}><a href={l.href}>{l.label}</a></li>)}</ul><p>See also the <a href={'/'+other}>{policies[other].title}</a>.</p></section></article>
   </main>
-  <footer className="marketing-footer"><div className="marketing-footer-inner"><Brand/><nav aria-label="Footer navigation"><a href="/">Home</a><a href={dashboardPath}>Dashboard</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href={sourceUrl}>GitHub</a></nav></div></footer>
+  <footer className="marketing-footer"><div className="marketing-footer-inner"><Brand/><nav aria-label="Footer navigation"><a href="/">Home</a><a href={dashboardPath}>Dashboard</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href={sourceUrl}>GitHub</a><a href="mailto:support@chromatic.bot">Contact</a></nav></div></footer>
  </div>;
 }

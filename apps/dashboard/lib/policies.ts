@@ -2,7 +2,7 @@
 export type PolicySection={id:string;title:string;paragraphs:string[]};
 export type PolicyDocument={title:string;description:string;sections:PolicySection[];links:{label:string;href:string}[]};
 export const policyUpdated="December 3, 2026";
-export const policyNotice="Release-preview draft — operator identity, private contact, jurisdiction, final eligibility rules, assent process and legal review must be confirmed before public launch. This is not the final public-service agreement.";
+export const policyNotice="Release-preview draft — operator identity, jurisdiction, final eligibility rules, assent process and legal review must be confirmed before public launch. This is not the final public-service agreement.";
 export const policies:Record<'terms'|'privacy',PolicyDocument>={
   "terms": {
     "title": "Terms of Service and acceptable use",
@@ -12,7 +12,7 @@ export const policies:Record<'terms'|'privacy',PolicyDocument>={
         "id": "scope",
         "title": "1. Scope of the service",
         "paragraphs": [
-          "Chromatic is an independent open-source Discord AI assistant. These draft terms describe the official hosted bot, dashboard and related hosted services (the Service). They do not govern independently operated instances. Chromatic is not affiliated with or endorsed by Discord, OpenAI, Anthropic or Google.",
+          "Chromatic is an independent open-source Discord AI assistant. These draft terms describe the official hosted bot, dashboard and related hosted services (the Service). They do not govern independently operated instances. Chromatic is not affiliated with or endorsed by Discord, OpenAI or Anthropic.",
           "The Service connects authorized Discord requests to supported AI APIs using credentials supplied by a member or a server administrator (bring your own key, or BYOK). The hosted release preview is restricted to approved testers. Installing the bot or signing in does not guarantee inference access. Chromatic is not currently charging subscription fees or funding inference."
         ]
       },
@@ -21,7 +21,7 @@ export const policies:Record<'terms'|'privacy',PolicyDocument>={
         "title": "2. Eligibility and account authority",
         "paragraphs": [
           "Use the Service only if you meet applicable age, location, legal capacity and other eligibility requirements of Discord, your chosen AI provider and applicable law. You must have permission to act for any organization or Discord server you configure. Do not misrepresent your identity or authority.",
-          "Provider eligibility may be narrower than Discord eligibility. The Gemini Developer API has adult-only, professional/business-use and regional restrictions, including paid API access for applications available in the EEA, Switzerland or United Kingdom. Its presence in the preview does not imply that every Discord user or deployment is eligible. Availability is subject to verification of these requirements."
+          "Provider eligibility may be narrower than Discord eligibility. Review the selected provider's age, account, regional and usage requirements before using the Service. Availability of a provider does not establish eligibility for every user or deployment."
         ]
       },
       {
@@ -110,7 +110,7 @@ export const policies:Record<'terms'|'privacy',PolicyDocument>={
         "title": "13. Policy changes, contact and review",
         "paragraphs": [
           "This document is a release-preview draft, last revised on the date shown above. Material changes will need appropriate notice and any consent required by law before the final hosted agreement takes effect. No future paid service or subscription is authorized by these draft terms.",
-          "For non-sensitive feedback, use the public repository. For security incidents, follow its security reporting instructions and never post keys, prompts, transcripts or personal details publicly. A verified private support, privacy and abuse-reporting contact, operator identity and jurisdiction must be established before opening public access. No mandatory arbitration, exclusive venue or fixed liability cap is specified at this draft stage."
+          "Contact support@chromatic.bot privately for support, privacy requests, abuse reports or security incidents. Do not send API keys or publish private prompts, transcripts or personal details. Non-sensitive feedback may be submitted to the public repository. Operator identity and jurisdiction still require confirmation before public access. No mandatory arbitration, exclusive venue or fixed liability cap is specified at this draft stage."
         ]
       }
     ],
@@ -130,10 +130,6 @@ export const policies:Record<'terms'|'privacy',PolicyDocument>={
       {
         "label": "Anthropic legal center",
         "href": "https://www.anthropic.com/legal"
-      },
-      {
-        "label": "Gemini API additional terms",
-        "href": "https://ai.google.dev/gemini-api/terms"
       },
       {
         "label": "Chromatic source and license",
@@ -168,7 +164,7 @@ export const policies:Record<'terms'|'privacy',PolicyDocument>={
         "title": "3. Prompts and third-party processing",
         "paragraphs": [
           "Prompts, system instructions and selected context are sent to the chosen AI provider. By default Chromatic does not retain prompt or response content as conversation history. Discord replies are visible to people with channel access. Providers and Discord have separate privacy, retention and data-use rules; disabling Chromatic memory does not disable external processing.",
-          "Provider account type can affect data use. For example, unpaid Gemini API access may involve product improvement and human review. Do not submit personal, sensitive or confidential content to unpaid Gemini services. Review the selected provider's rules and account settings before sending data. Do not submit third-party confidential information without authorization."
+          "Provider account type can affect data use. Review the selected provider's privacy rules, retention and account settings before sending data. Do not submit confidential or third-party personal information without appropriate authorization."
         ]
       },
       {
@@ -196,7 +192,7 @@ export const policies:Record<'terms'|'privacy',PolicyDocument>={
         "id": "contact",
         "title": "7. Contact and policy status",
         "paragraphs": [
-          "Report privacy or security issues privately through the repository's security reporting feature if enabled; do not include secrets or transcripts in public issues. The operator identity, verified private privacy contact, applicable jurisdiction and actual backup retention must be confirmed before public launch. Read the companion Terms of Service for hosted access, provider charges and acceptable use."
+          "Contact support@chromatic.bot privately for privacy requests, security concerns or abuse reports. Do not send credentials or publish private transcripts. The operator identity, applicable jurisdiction and actual backup retention must be confirmed before public launch. Read the companion Terms of Service for hosted access, provider charges and acceptable use."
         ]
       }
     ],
@@ -216,10 +212,6 @@ export const policies:Record<'terms'|'privacy',PolicyDocument>={
       {
         "label": "Anthropic legal center",
         "href": "https://www.anthropic.com/legal"
-      },
-      {
-        "label": "Gemini API additional terms",
-        "href": "https://ai.google.dev/gemini-api/terms"
       },
       {
         "label": "Security reporting instructions",

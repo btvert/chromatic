@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {requireEnv} from '../../../packages/config/index.ts';
 import {ProviderError} from '../../../packages/providers/index.ts';
 import {inferDirect} from '../../../packages/providers/direct.ts';
-import {providerNames,type ProviderId,type ProviderCredential} from '../../../packages/providers/catalog.ts';
+import {providerNames,validModel,type ProviderId,type ProviderCredential} from '../../../packages/providers/catalog.ts';
 import {modeAllows,parseMode} from '../../../packages/config/runtime.ts';
 import {Database} from './db.ts';
 import {extraCommands} from './commands/catalog.ts';
@@ -50,6 +50,7 @@ async function infer(request:string,guild:string,user:string,channel:string,role
  const a=await db.rpc<Admission>('m65_reserve',{p_request:request,p_guild:guild,p_user:user,p_channel:channel,p_roles:roles,p_prompt_bytes:Buffer.byteLength(prompt,'utf8'),p_funding:source,p_choice:choice,p_parent:parent,p_private:privateReply});
  if(!a.ok)throw new RequestError(denied[a.reason]??'Request denied.');
  reserved=true;
+ if(!validModel(a.provider,a.model))throw new RequestError('This model is not permitted or available.');
  const scope:Scope={guild,channel,user,funding:a.funding,provider:a.provider};
  const history=unpackHistory(scope,a.history,memoryKey);
  const fullBudget=Buffer.byteLength(prompt,'utf8')+Buffer.byteLength(a.instructions,'utf8')+128+a.history.reduce((sum,t)=>sum+t.byte_budget,0)+a.output_limit;

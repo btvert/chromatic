@@ -14,12 +14,12 @@ test('public policy content and repository documents stay identical',()=>{
 });
 test('preview terms preserve payer, charges, rights and unresolved launch gates',()=>{
  const content=policyMarkdown('terms');
- for(const fragment of ['Personal funding','Server funding','Failed, partial, cancelled or repeated requests','not invoices','AGPL-3.0-only','mandatory consumer protections','Gemini Developer API','does not guarantee inference access'])assert.ok(content.includes(fragment),fragment);
+ for(const fragment of ['Personal funding','Server funding','Failed, partial, cancelled or repeated requests','not invoices','AGPL-3.0-only','mandatory consumer protections','support@chromatic.bot','does not guarantee inference access'])assert.ok(content.includes(fragment),fragment);
  assert.match(policyNotice,/before public launch/);
 });
 test('privacy explains optional memory, external processing and deletion limits',()=>{
  const content=policyMarkdown('privacy');
- for(const fragment of ['24 hours','30 days','five recent exchanges','unpaid Gemini','does not delete Discord messages','encrypted at rest','member opts in'])assert.ok(content.toLowerCase().includes(fragment.toLowerCase()),fragment);
+ for(const fragment of ['24 hours','30 days','five recent exchanges','support@chromatic.bot','does not delete Discord messages','encrypted at rest','member opts in'])assert.ok(content.toLowerCase().includes(fragment.toLowerCase()),fragment);
 });
 
 test('policy source and security references use the organization repository',()=>{
@@ -27,3 +27,5 @@ test('policy source and security references use the organization repository',()=
  assert.ok(policies.terms.links.some(l=>l.href===base+'LICENSE'));
  for(const kind of ['terms','privacy'] as const)assert.ok(policies[kind].links.some(l=>l.href===base+'SECURITY.md'));
 });
+
+test('retired provider is absent from public policies',()=>{for(const kind of ['terms','privacy'] as const)assert.doesNotMatch(policyMarkdown(kind),/gemini/i);});

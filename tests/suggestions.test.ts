@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {admissionModel,DEFAULT_MODEL,fundingSuggestions,maySuggest,modelSuggestions,type SuggestionSettings} from '../apps/bot/src/suggestions.ts';
 
-const s:SuggestionSettings={enabled:true,allowed_channels:['channel'],allowed_funding:'both',provider:'openai',model:'gpt-4.1',allowed_models:['openai:gpt-4o','anthropic:claude-sonnet-4-6','gemini:gemini-3.8-flash']};
+const s:SuggestionSettings={enabled:true,allowed_channels:['channel'],allowed_funding:'both',provider:'openai',model:'gpt-4.1',allowed_models:['openai:gpt-4o','anthropic:claude-sonnet-4-6']};
 const values=(choices:{value:string}[])=>choices.map(c=>c.value);
 test('funding suggestions track current guild policy and typed query',()=>{
  assert.deepEqual(values(fundingSuggestions('personal','')),['personal']);
@@ -13,7 +13,7 @@ test('funding suggestions track current guild policy and typed query',()=>{
  assert.deepEqual(fundingSuggestions('invalid',''),[]);
 });
 test('model suggestions show default and explicit allowed alternatives only',()=>{
- assert.deepEqual(values(modelSuggestions(s,'',null)),[DEFAULT_MODEL,'openai:gpt-4o','anthropic:claude-sonnet-4-6','gemini:gemini-3.8-flash']);
+ assert.deepEqual(values(modelSuggestions(s,'',null)),[DEFAULT_MODEL,'openai:gpt-4o','anthropic:claude-sonnet-4-6']);
  assert.deepEqual(values(modelSuggestions({...s,allowed_models:[]},'',null)),[DEFAULT_MODEL]);
  assert.match(modelSuggestions(s,'',null)[0].name,/gpt-4\.1/);
  assert.deepEqual(values(modelSuggestions(s,'claude',null)),['anthropic:claude-sonnet-4-6']);
@@ -45,3 +45,5 @@ test('default alias delegates to atomic admission; all explicit typed values rem
  assert.equal(admissionModel('unauthorized:model'),'unauthorized:model');
  assert.equal(admissionModel(''),'');
 });
+
+test('retired provider is never suggested even from stale settings',()=>{assert.deepEqual(modelSuggestions({...s,provider:'gemini',model:'gemini-3.8-flash',allowed_models:['gemini:gemini-3.8-flash']},'',null),[]);});

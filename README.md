@@ -1,6 +1,6 @@
 # chromatic
 
-Open-source AI access and administration platform, starting with Discord and free BYOK software features. Slack is the first planned business expansion; Teams, Telegram, Twitch and other integrations are future roadmap items, not available integrations. Direct OpenAI, Anthropic and Gemini adapters in M6 release preview. Not yet a public production release. [Roadmap](PROJECT.md) · [M6 verification](docs/m6-release.md) · [Security](SECURITY.md).
+Open-source AI access and administration platform, starting with Discord and free BYOK software features. Slack is the first planned business expansion; Teams, Telegram, Twitch and other integrations are future roadmap items, not available integrations. Direct OpenAI and Anthropic Claude adapters in M6 release preview. Not yet a public production release. [Roadmap](PROJECT.md) · [M6 verification](docs/m6-release.md) · [Security](SECURITY.md).
 
 ## Setup 
 
@@ -22,7 +22,7 @@ All inference uses the selected user's or guild's provider key, no silent fallba
 
 ### Website routes
 
-The public website is at `/`; sign in with Discord to access `/dashboard` for personal and server settings. The public Invite to server link opens Discord's installation flow without a dashboard session, using the existing least-privilege bot scopes and permissions. Installation does not bypass preview/beta runtime restrictions. `/privacy` and `/terms` are public; expanded hosted terms and privacy drafts are published for review, not final acceptance. Final operator/contact details, eligibility, assent and legal review remain prelaunch gates.
+The public website is at `/`; sign in with Discord to access `/dashboard` for personal and server settings. The public Invite to server link opens Discord's installation flow without a dashboard session, using the existing least-privilege bot scopes and permissions. Installation does not bypass preview/beta runtime restrictions. `/privacy` and `/terms` are public; expanded hosted terms and privacy drafts are published for review, not final acceptance. Final operator identity, eligibility, assent and legal review remain prelaunch gates.
 
 ## Repository and development workflow
 
@@ -31,3 +31,9 @@ Canonical source: https://github.com/chromatic-bots/chromatic. Intended official
 ## Discord command experience (M6.5 release candidate)
 
 See [command reference](docs/commands.md) and the public /commands page. Run /help or /setup for onboarding; routine administration uses /config and diagnostics. Apply the M6.5 migration and execute the SQL smoke tests in isolated staging before restarting the bot. Existing installations need Send Messages in Threads for enabled thread access. Do not enable public mode solely because the source is committed. The official support invite is configured through CHROMATIC_SUPPORT_URL.
+
+## Supported providers and contact
+
+OpenAI and Anthropic Claude are the supported direct BYOK providers. Google Gemini is not supported because its [Gemini API Additional Terms of Service](https://ai.google.dev/gemini-api/terms) limit access by age, audience, use case and region in ways that do not fit our current general-purpose Discord deployment. We have chosen to exclude it rather than offer access we cannot adequately verify.
+
+For support, privacy requests, abuse reports or security concerns, contact [support@chromatic.bot](mailto:support@chromatic.bot). Never send API keys or private transcripts.

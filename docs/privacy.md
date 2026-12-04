@@ -2,7 +2,7 @@
 
 Last revised: December 3, 2026
 
-Release-preview draft — operator identity, private contact, jurisdiction, final eligibility rules, assent process and legal review must be confirmed before public launch. This is not the final public-service agreement.
+Release-preview draft — operator identity, jurisdiction, final eligibility rules, assent process and legal review must be confirmed before public launch. This is not the final public-service agreement.
 
 ## 1. Identity and authorization
 
@@ -16,7 +16,7 @@ Provider credentials are encrypted at rest and used to submit authorized request
 
 Prompts, system instructions and selected context are sent to the chosen AI provider. By default Chromatic does not retain prompt or response content as conversation history. Discord replies are visible to people with channel access. Providers and Discord have separate privacy, retention and data-use rules; disabling Chromatic memory does not disable external processing.
 
-Provider account type can affect data use. For example, unpaid Gemini API access may involve product improvement and human review. Do not submit personal, sensitive or confidential content to unpaid Gemini services. Review the selected provider's rules and account settings before sending data. Do not submit third-party confidential information without authorization.
+Provider account type can affect data use. Review the selected provider's privacy rules, retention and account settings before sending data. Do not submit confidential or third-party personal information without appropriate authorization.
 
 ## 4. Optional conversation memory
 
@@ -32,7 +32,7 @@ Account deletion removes personal credentials, preferences, stored memory and se
 
 ## 7. Contact and policy status
 
-Report privacy or security issues privately through the repository's security reporting feature if enabled; do not include secrets or transcripts in public issues. The operator identity, verified private privacy contact, applicable jurisdiction and actual backup retention must be confirmed before public launch. Read the companion Terms of Service for hosted access, provider charges and acceptable use.
+Contact support@chromatic.bot privately for privacy requests, security concerns or abuse reports. Do not send credentials or publish private transcripts. The operator identity, applicable jurisdiction and actual backup retention must be confirmed before public launch. Read the companion Terms of Service for hosted access, provider charges and acceptable use.
 
 ## Related policies and references
 
@@ -40,7 +40,6 @@ Report privacy or security issues privately through the repository's security re
 - [Discord Community Guidelines](https://discord.com/guidelines)
 - [OpenAI API agreement](https://openai.com/policies/services-agreement/)
 - [Anthropic legal center](https://www.anthropic.com/legal)
-- [Gemini API additional terms](https://ai.google.dev/gemini-api/terms)
 - [Security reporting instructions](https://github.com/chromatic-bots/chromatic/blob/main/SECURITY.md)
 
 See the companion [Terms of Service](terms.md).

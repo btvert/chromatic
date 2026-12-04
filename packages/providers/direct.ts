@@ -2,7 +2,6 @@ import {openai,ProviderError,type ChatMessage,type InferenceResult} from './inde
 import {models,validModel,validateCredential,type ProviderId,type ProviderCredential} from './catalog.ts';
 function headers(p:ProviderId,c:ProviderCredential):Record<string,string>{
  if(p==='openai')return {Authorization:'Bearer '+c.apiKey};
- if(p==='gemini')return {'x-goog-api-key':c.apiKey};
  return {'x-api-key':c.apiKey,'anthropic-version':'2023-06-01',...(c.workspaceId?{'anthropic-workspace-id':c.workspaceId}:{})};
 }
 async function request(p:ProviderId,c:ProviderCredential,url:string,body?:unknown):Promise<unknown>{
@@ -26,19 +25,16 @@ export async function inferDirect(p:ProviderId,cred:ProviderCredential,model:str
   const u=d.usage;
   return result((d.content??[]).filter(v=>v.type==='text'&&typeof v.text==='string').map(v=>v.text).join(''),count(u?.input_tokens)+count(u?.cache_creation_input_tokens??0)+count(u?.cache_read_input_tokens??0),count(u?.output_tokens));
  }
- const d=await request(p,c,'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{...(instructions?{systemInstruction:{parts:[{text:instructions}]}}:{}),contents:messages.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:maxTokens,thinkingConfig:{thinkingLevel:model==='gemini-3.5-flash-lite'?'MINIMAL':'LOW'}}}) as {candidates?:{content?:{parts?:{text?:string;thought?:boolean}[]}}[];usageMetadata?:{promptTokenCount?:number;candidatesTokenCount?:number;thoughtsTokenCount?:number;totalTokenCount?:number}};
- const u=d.usageMetadata;const input=count(u?.promptTokenCount);const output=count(u?.candidatesTokenCount??0)+count(u?.thoughtsTokenCount??0);
- return result((d.candidates?.[0]?.content?.parts??[]).filter(x=>!x.thought&&typeof x.text==='string').map(x=>x.text).join(''),input,Math.max(output,count(u?.totalTokenCount??input+output)-input));
+ throw new ProviderError('model');
 }
 // Discovery is deliberately intersected with the audited model catalog.
 export async function discoverModels(p:ProviderId,c:ProviderCredential):Promise<string[]>{
  validateCredential(p,c);const ids=new Set<string>();let cursor='';
  for(let page=0;page<5;page++){
-  const url=p==='openai'?'https://api.openai.com/v1/models':p==='anthropic'?'https://api.anthropic.com/v1/models?limit=100'+(cursor?'&after_id='+encodeURIComponent(cursor):''):'https://generativelanguage.googleapis.com/v1beta/models?pageSize=100'+(cursor?'&pageToken='+encodeURIComponent(cursor):'');
-  const data=await request(p,c,url) as {data?:{id:string}[];has_more?:boolean;last_id?:string;models?:{name:string;supportedGenerationMethods?:string[]}[];nextPageToken?:string};
+  const url=p==='openai'?'https://api.openai.com/v1/models':'https://api.anthropic.com/v1/models?limit=100'+(cursor?'&after_id='+encodeURIComponent(cursor):'');
+  const data=await request(p,c,url) as {data?:{id:string}[];has_more?:boolean;last_id?:string};
   for(const x of data.data??[])ids.add(x.id);
-  for(const x of data.models??[])if(x.supportedGenerationMethods?.includes('generateContent'))ids.add(x.name.replace(/^models\//,''));
-  const next=p==='anthropic'&&data.has_more?data.last_id:p==='gemini'?data.nextPageToken:undefined;if(!next||next===cursor)break;cursor=next;
+  const next=p==='anthropic'&&data.has_more?data.last_id:undefined;if(!next||next===cursor)break;cursor=next;
  }
  return models[p].filter(m=>ids.has(m));
 }

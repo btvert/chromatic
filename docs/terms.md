@@ -2,11 +2,11 @@
 
 Last revised: December 3, 2026
 
-Release-preview draft — operator identity, private contact, jurisdiction, final eligibility rules, assent process and legal review must be confirmed before public launch. This is not the final public-service agreement.
+Release-preview draft — operator identity, jurisdiction, final eligibility rules, assent process and legal review must be confirmed before public launch. This is not the final public-service agreement.
 
 ## 1. Scope of the service
 
-Chromatic is an independent open-source Discord AI assistant. These draft terms describe the official hosted bot, dashboard and related hosted services (the Service). They do not govern independently operated instances. Chromatic is not affiliated with or endorsed by Discord, OpenAI, Anthropic or Google.
+Chromatic is an independent open-source Discord AI assistant. These draft terms describe the official hosted bot, dashboard and related hosted services (the Service). They do not govern independently operated instances. Chromatic is not affiliated with or endorsed by Discord, OpenAI or Anthropic.
 
 The Service connects authorized Discord requests to supported AI APIs using credentials supplied by a member or a server administrator (bring your own key, or BYOK). The hosted release preview is restricted to approved testers. Installing the bot or signing in does not guarantee inference access. Chromatic is not currently charging subscription fees or funding inference.
 
@@ -14,7 +14,7 @@ The Service connects authorized Discord requests to supported AI APIs using cred
 
 Use the Service only if you meet applicable age, location, legal capacity and other eligibility requirements of Discord, your chosen AI provider and applicable law. You must have permission to act for any organization or Discord server you configure. Do not misrepresent your identity or authority.
 
-Provider eligibility may be narrower than Discord eligibility. The Gemini Developer API has adult-only, professional/business-use and regional restrictions, including paid API access for applications available in the EEA, Switzerland or United Kingdom. Its presence in the preview does not imply that every Discord user or deployment is eligible. Availability is subject to verification of these requirements.
+Provider eligibility may be narrower than Discord eligibility. Review the selected provider's age, account, regional and usage requirements before using the Service. Availability of a provider does not establish eligibility for every user or deployment.
 
 ## 3. API credentials and authorization
 
@@ -82,7 +82,7 @@ Independent operators are responsible for their own infrastructure, credentials,
 
 This document is a release-preview draft, last revised on the date shown above. Material changes will need appropriate notice and any consent required by law before the final hosted agreement takes effect. No future paid service or subscription is authorized by these draft terms.
 
-For non-sensitive feedback, use the public repository. For security incidents, follow its security reporting instructions and never post keys, prompts, transcripts or personal details publicly. A verified private support, privacy and abuse-reporting contact, operator identity and jurisdiction must be established before opening public access. No mandatory arbitration, exclusive venue or fixed liability cap is specified at this draft stage.
+Contact support@chromatic.bot privately for support, privacy requests, abuse reports or security incidents. Do not send API keys or publish private prompts, transcripts or personal details. Non-sensitive feedback may be submitted to the public repository. Operator identity and jurisdiction still require confirmation before public access. No mandatory arbitration, exclusive venue or fixed liability cap is specified at this draft stage.
 
 ## Related policies and references
 
@@ -90,7 +90,6 @@ For non-sensitive feedback, use the public repository. For security incidents, f
 - [Discord Community Guidelines](https://discord.com/guidelines)
 - [OpenAI API agreement](https://openai.com/policies/services-agreement/)
 - [Anthropic legal center](https://www.anthropic.com/legal)
-- [Gemini API additional terms](https://ai.google.dev/gemini-api/terms)
 - [Chromatic source and license](https://github.com/chromatic-bots/chromatic/blob/main/LICENSE)
 - [Security reporting instructions](https://github.com/chromatic-bots/chromatic/blob/main/SECURITY.md)
 
