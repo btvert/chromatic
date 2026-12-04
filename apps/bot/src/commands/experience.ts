@@ -1,6 +1,7 @@
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,StringSelectMenuBuilder,ChannelSelectMenuBuilder,RoleSelectMenuBuilder,EmbedBuilder,PermissionFlagsBits,ChannelType,type ChatInputCommandInteraction,type StringSelectMenuInteraction,type ChannelSelectMenuInteraction,type RoleSelectMenuInteraction,type ButtonInteraction,type Client} from 'discord.js';
 import {Database} from '../db.ts';
 import {liveAccess,eligibilityMessage} from '../eligibility.ts';
+import {safetyHealth} from '../safety-health.ts';
 import {allowed as rolesAllowed,containsLikelyKey} from '../policy.ts';
 import {fundingSuggestions,modelSuggestions,maySuggest,type SuggestionSettings,type SuggestionRole} from '../suggestions.ts';
 import {limitRanges,adminCommands,modelChoices} from './catalog.ts';
@@ -102,7 +103,8 @@ export async function handleExtra(i:ChatInputCommandInteraction,c:Context){
  if(name==='setup'){await renderSetup(i,c,'overview');return true;}
  if(name==='diagnose'){
   const checks=await check(c,i,s);
-  const guide='\n\nThese are configuration checks, not a paid provider test. Use /ask for a real test.';
+  const eligibility=await liveAccess(c.db,user).then(a=>({status:a.sessionId?'Live chat permitted':'Unlinked; general only',memory:a.memory?'Permitted by k-ID (also requires opt-in and server permission)':'Not permitted by live eligibility'})).catch(()=>({status:'Not confirmed; review /verify',memory:'Not confirmed'}));
+  const guide='\n\nYour live eligibility: '+eligibility.status+'\nYour AI Memory: '+eligibility.memory+'\nModeration: '+safetyHealth()+'\nVisibility: '+(s?.response_visibility??'unknown')+'\nThese are configuration and recent runtime checks, not a paid provider test. Use /ask private:true for a stateless test. Operators can run npm run check:moderation in the bot container.';
   await i.editReply({content:text(checks+guide),components:[new ActionRowBuilder<ButtonBuilder>().addComponents(link('Server dashboard',dash(guild)),link('Help',source+'/blob/main/docs/commands.md'))],allowedMentions:noMentions});return true;
  }
  if(name==='models'){

@@ -14,6 +14,7 @@ import {liveAccess,eligibilityMessage} from './eligibility.ts';
 import {allowsAudience,checkUnchanged,inferenceInstructions,type LiveAccess} from '../../../packages/moderation/live-eligibility.ts';
 import {delivery,type Visibility} from '../../../packages/moderation/age.ts';
 import {moderationInputs} from '../../../packages/moderation/index.ts';
+import {noteSafetyAvailability,prefixFailure} from './safety-health.ts';
 import {safetyDiagnostic} from '../../../packages/moderation/diagnostics.ts';
 import {evaluateSafety,safetyDelivery,SAFETY_POLICY_VERSION,type SafetyDecision,type SafetyContent,type Stage} from '../../../packages/moderation/context.ts';
 import {chunks,containsLikelyKey} from './policy.ts';
@@ -57,11 +58,13 @@ async function recordSafety(request:string,stage:'input'|'output',outcome:'block
 async function safetyCheck(request:string,stage:Stage,content:SafetyContent,adultCommand=false):Promise<SafetyDecision>{
  const start=Date.now();let verdict:SafetyDecision;
  try{verdict=await evaluateSafety(process.env.CHROMATIC_MODERATION_API_KEY,stage,content);}catch(error){
+  noteSafetyAvailability(false);
   console.info('Safety decision',{request,stage,policy:SAFETY_POLICY_VERSION,profile:adultCommand?'verified-adult-private':'age-appropriate',decision:'unavailable',...safetyDiagnostic(error),latencyMs:Date.now()-start});
   await recordSafety(request,stage,'unavailable');
   throw new RequestError('Safety checks are temporarily unavailable. No unverified response will be delivered. '+(stage==='output'?'The provider may have charged for this request.':'Try again later.'));
  }
- console.info('Safety decision',{request,stage,policy:SAFETY_POLICY_VERSION,profile:adultCommand?'verified-adult-private':'age-appropriate',decision:verdict.audience==='general'?'allow':verdict.audience==='adult'?'age-restricted':'blocked',source:verdict.source,categories:verdict.categories,latencyMs:Date.now()-start});
+ noteSafetyAvailability(true);
+ console.info('Safety decision',{request,stage,policy:SAFETY_POLICY_VERSION,profile:adultCommand?'verified-adult-private':'age-appropriate',decision:verdict.audience==='general'?'allow':verdict.audience==='adult'?'age-restricted':'blocked',source:verdict.source,reason:verdict.reason,flagSources:verdict.flagSources??[],historyOmitted:verdict.historyOmitted===true,categories:verdict.categories,latencyMs:Date.now()-start});
  if(verdict.audience==='none'||verdict.audience==='adult'&&!adultCommand)await recordSafety(request,stage,'blocked',verdict.categories);
  return verdict;
 }
@@ -95,16 +98,20 @@ async function infer(request:string,guild:string,user:string,channel:string,role
  stage='input moderation';
  const parts=moderationInputs(prompt,a.custom_instructions,history);
  if(parts.some(containsLikelyKey)){await recordSafety(request,'input','credential');throw new RequestError('Possible credential in prompt, instructions or context. Remove it and clear saved memory if needed.');}
- const safetyContent:SafetyContent={prompt,instructions:a.custom_instructions,history};
+ let safetyContent:SafetyContent={prompt,instructions:a.custom_instructions,history};
  const input=await safetyCheck(request,'input',safetyContent,adultCommand);
  if(input.audience==='adult'&&!adultCommand&&access.adult)throw new RequestError('This topic requires /ask-adult in an age-restricted channel. No AI inference was sent.');
  if(!allowsAudience(input.audience,adultCommand,access))throw new RequestError(input.categories.some(c=>c.startsWith('self-harm'))?'This request was blocked by safety checks. If you are in immediate danger, contact local emergency services or someone you trust.':'This request was blocked by Chromatic safety checks. No AI inference was sent. Contact support@chromatic.bot if you believe this is an error.');
+ // A context-isolated request never reads the omitted turns at inference/output or saves a new turn.
+ const effectiveHistory=input.historyOmitted?[]:history;
+ const usedMemory=a.remember&&!input.historyOmitted;
+ if(input.historyOmitted)safetyContent={...safetyContent,history:effectiveHistory};
  stage='credential retrieval';let credential:ProviderCredential;
  try{credential=await db.credential(a.funding,a.funding==='guild'?guild:user,a.provider);}catch{throw new RequestError('The selected API key is unavailable. Use /keys for personal keys or ask a server manager to configure a server key.');}
- await verifyAccess(guild,user,access,adultCommand,a.remember);
+ await verifyAccess(guild,user,access,adultCommand,usedMemory);
  if(Date.now()-started>40000)throw new RequestError('Request admission expired. Try again.');
  stage='provider inference';dispatched=true;
- const result=await inferDirect(a.provider,credential,a.model,prompt,inferenceInstructions(a.instructions,adultCommand),a.output_limit,history);
+ const result=await inferDirect(a.provider,credential,a.model,prompt,inferenceInstructions(a.instructions,adultCommand),a.output_limit,effectiveHistory);
  // Record known provider charges even if output moderation fails or consent is revoked.
  settlement={p_request:request,p_outcome:'success',p_input:result.inputTokens,p_output:result.outputTokens,p_latency:Date.now()-started,p_error:null,p_envelope:null,p_bytes:null};
  stage='output moderation';
@@ -112,15 +119,15 @@ async function infer(request:string,guild:string,user:string,channel:string,role
  const output=await safetyCheck(request,'output',{...safetyContent,answer:result.answer},adultCommand);
  if(output.audience==='adult'&&!adultCommand&&access.adult)throw new RequestError('This response requires /ask-adult in an age-restricted channel. Provider charges may apply.');
  if(!allowsAudience(output.audience,adultCommand,access))throw new RequestError('The response was withheld by Chromatic safety checks. Provider charges may apply. Contact support@chromatic.bot to raise a concern.');
- await verifyAccess(guild,user,access,adultCommand,a.remember);
+ await verifyAccess(guild,user,access,adultCommand,usedMemory);
  const finalDelivery=safetyDelivery(await visibility(guild),privateMemory?true:privateReply,adultCommand&&access.adult,input,output,slash);if(finalDelivery==='use-slash'||finalDelivery==='withhold')throw new RequestError('Response visibility changed. Use /ask. Provider charges may apply.');
  let turn:ReturnType<typeof packTurn>=null;
- if(a.remember&&finalDelivery==='public')try{turn=packTurn(scope,request,prompt,result.answer,memoryKey);}catch(e){failure('memory encryption',e);}
+ if(usedMemory&&finalDelivery==='public')try{turn=packTurn(scope,request,prompt,result.answer,memoryKey);}catch(e){failure('memory encryption',e);}
  settlement={p_request:request,p_outcome:'success',p_input:result.inputTokens,p_output:result.outputTokens,p_latency:Date.now()-started,p_error:null,p_envelope:turn?.envelope??null,p_bytes:turn?.bytes??null};
  stage='quota reconciliation';
  if(!await finish(settlement,access.sessionId))throw new Error('Reservation unavailable');
- await verifyAccess(guild,user,access,adultCommand,a.remember);
- return {access,adultCommand,usedMemory:a.remember,answer:result.answer+'\n\n— '+(a.funding==='personal'?'Personal':'Server')+' API key · '+providerNames[a.provider]+' / '+a.model,private:finalDelivery==='private',audience:responseAudience(input,output)};
+ await verifyAccess(guild,user,access,adultCommand,usedMemory);
+ return {access,adultCommand,usedMemory,answer:result.answer+'\n\n— '+(a.funding==='personal'?'Personal':'Server')+' API key · '+providerNames[a.provider]+' / '+a.model,private:finalDelivery==='private',audience:responseAudience(input,output)};
  }catch(error){
  failure(stage,error);
  if(reserved)try{await finish(settlement??{p_request:request,p_outcome:dispatched?'failure':'release',p_input:0,p_output:0,p_latency:Date.now()-started,p_error:error instanceof ProviderError?error.code:null,p_envelope:null,p_bytes:null},access.sessionId);}catch(e){failure('quota recovery',e);}
@@ -209,7 +216,7 @@ client.on('messageCreate',async m=>{
  if(!prefixEnabled&&!m.content.startsWith('<@'+client.user?.id+'>')&&!m.content.startsWith('<@!'+client.user?.id+'>'))return;
  active++;
  let stage='message settings';let invoked=false;const started=Date.now();
- try{const s=await settings(guild);if(!s?.enabled)return;const mention=new RegExp('^<@!?'+client.user!.id+'>');const match=m.content.match(mention);if(!match&&(!prefixEnabled||!m.content.startsWith(s.prefix)))return;if(s.response_visibility!=='public')return;invoked=true;const prompt=m.content.slice(match?match[0].length:s.prefix.length).trim();stage='member lookup';const member=await m.guild!.members.fetch({user:m.author.id,force:true});const me=m.guild!.members.me??await m.guild!.members.fetchMe();if(m.channel.isThread()&&!m.channel.parentId||!m.channel.permissionsFor(me)?.has([PermissionFlagsBits.ViewChannel,PermissionFlagsBits.ReadMessageHistory,m.channel.isThread()?PermissionFlagsBits.SendMessagesInThreads:PermissionFlagsBits.SendMessages]))return;stage='inference';const answer=await infer('m:'+m.id,guild,m.author.id,m.channelId,[...member.roles.cache.keys()],prompt,null,null,m.channel.isThread()?m.channel.parentId:null);stage='Discord delivery';if(!publicResponseAllowed(answer,await visibility(guild),null))return;for(const part of chunks(answer.answer)){await verifyAccess(guild,m.author.id,answer.access,false,answer.usedMemory);if(!publicResponseAllowed(answer,await visibility(guild),null))return;await m.reply({content:part,allowedMentions:mentions});}console.info('Discord response delivered',{durationMs:Date.now()-started});}catch(error){failure(stage,error);if(invoked)await m.reply({content:'Request unavailable. Use /ask for private diagnostic details.',allowedMentions:mentions}).catch(()=>{});}finally{active--;}
+ try{const s=await settings(guild);if(!s?.enabled)return;const mention=new RegExp('^<@!?'+client.user!.id+'>');const match=m.content.match(mention);if(!match&&(!prefixEnabled||!m.content.startsWith(s.prefix)))return;if(s.response_visibility!=='public')return;invoked=true;const prompt=m.content.slice(match?match[0].length:s.prefix.length).trim();stage='member lookup';const member=await m.guild!.members.fetch({user:m.author.id,force:true});const me=m.guild!.members.me??await m.guild!.members.fetchMe();if(m.channel.isThread()&&!m.channel.parentId||!m.channel.permissionsFor(me)?.has([PermissionFlagsBits.ViewChannel,PermissionFlagsBits.ReadMessageHistory,m.channel.isThread()?PermissionFlagsBits.SendMessagesInThreads:PermissionFlagsBits.SendMessages]))return;stage='inference';const answer=await infer('m:'+m.id,guild,m.author.id,m.channelId,[...member.roles.cache.keys()],prompt,null,null,m.channel.isThread()?m.channel.parentId:null);stage='Discord delivery';if(!publicResponseAllowed(answer,await visibility(guild),null))return;for(const part of chunks(answer.answer)){await verifyAccess(guild,m.author.id,answer.access,false,answer.usedMemory);if(!publicResponseAllowed(answer,await visibility(guild),null))return;await m.reply({content:part,allowedMentions:mentions});}console.info('Discord response delivered',{durationMs:Date.now()-started});}catch(error){failure(stage,error);if(invoked)await m.reply({content:prefixFailure(userError(error)),allowedMentions:mentions}).catch(()=>{});}finally{active--;}
 });
 client.once('clientReady',()=>{console.log('chromatic bot online',{mode});client.user?.setActivity('/help',{type:ActivityType.Listening});const cleanup=()=>void db.rpc<boolean>('m6_cleanup',{}).then(()=>{lastDbSuccess=Date.now();}).catch(e=>failure('retention cleanup',e));cleanup();setInterval(cleanup,60000).unref();});
 client.on('error',()=>console.error('Discord client error'));
