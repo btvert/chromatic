@@ -136,7 +136,7 @@ client.on('interactionCreate',async i=>{
  }catch(e){failure('command execution',e);const content='Could not complete this command. Check /status or try again.';if(i.deferred||i.replied)await i.editReply({content,allowedMentions:mentions}).catch(()=>{});else await i.reply({content,flags:64,allowedMentions:mentions}).catch(()=>{});}finally{active--;}
 });
 client.on('messageCreate',async m=>{
- if(!m.guildId||m.author.bot||m.webhookId||!allowed(m.guildId,m.author.id)||stopping||active>=32)return;
+ if(!m.inGuild()||m.author.bot||m.webhookId||!allowed(m.guildId,m.author.id)||stopping||active>=32)return;
  const guild=m.guildId;
  if(!prefixEnabled&&!m.content.startsWith('<@'+client.user?.id+'>')&&!m.content.startsWith('<@!'+client.user?.id+'>'))return;
  active++;

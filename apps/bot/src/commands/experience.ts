@@ -88,7 +88,7 @@ export async function handleExtra(i:ChatInputCommandInteraction,c:Context){
   await reply((server?'Server':'Personal')+' usage · '+days+' day(s)\nAttempts: '+sum('requests')+'\nSuccessful: '+sum('successes')+'\nKnown input tokens: '+sum('input_tokens')+'\nKnown output tokens: '+sum('output_tokens')+'\nUnknown usage records: '+sum('unknown')+'\nNot a provider invoice. More: '+dash(server?guild:undefined));return true;
  }
  const s=await current(c,guild);
- if(name==='status'){await reply('Chromatic mode: '+c.mode+'\n'+(c.serviceDisabled?'Inference paused by operator.':'')+'\n'+format(s)+'\nRun /diagnose as a server manager for details.');return true;}
+ if(name==='status'){const service=await c.db.rows<{inference_enabled:boolean}>('service_controls',{singleton:'true'},{select:'inference_enabled'});await reply('Chromatic mode: '+c.mode+'\n'+(c.serviceDisabled||service.length!==1||!service[0].inference_enabled?'Inference paused by operator.':'Service inference switch is on.')+'\n'+format(s)+'\nRun /diagnose as a server manager for details.');return true;}
  if(name==='setup'){await renderSetup(i,c,'overview');return true;}
  if(name==='diagnose'){
   const checks=await check(c,i,s);
