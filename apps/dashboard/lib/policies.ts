@@ -21,7 +21,8 @@ export const policies:Record<'terms'|'privacy',PolicyDocument>={
         "title": "2. Eligibility and account authority",
         "paragraphs": [
           "Use the Service only if you meet applicable age, location, legal capacity and other eligibility requirements of Discord, your chosen AI provider and applicable law. You must have permission to act for any organization or Discord server you configure. Do not misrepresent your identity or authority.",
-          "Provider eligibility may be narrower than Discord eligibility. Review the selected provider's age, account, regional and usage requirements before using the Service. Availability of a provider does not establish eligibility for every user or deployment."
+          "Provider eligibility may be narrower than Discord eligibility. Review the selected provider's age, account, regional and usage requirements before using the Service. Availability of a provider does not establish eligibility for every user or deployment.",
+          "Age assurance is currently a restricted test integration, using k-ID. Only approved test accounts may use the test flow; use synthetic test details and do not submit real identity documents or a minor’s information. Test results never authorize live adult access. Public release, live eligibility requirements and parental authorization remain subject to final review."
         ]
       },
       {
@@ -150,7 +151,8 @@ export const policies:Record<'terms'|'privacy',PolicyDocument>={
         "id": "identity",
         "title": "1. Identity and authorization",
         "paragraphs": [
-          "Chromatic is a Discord AI assistant using credentials supplied by users or server administrators. When you sign in, it uses Discord account identity, profile and guild membership/permissions to authenticate and authorize dashboard actions. Sessions use encrypted cookies and expiring server-side session records."
+          "Chromatic is a Discord AI assistant using credentials supplied by users or server administrators. When you sign in, it uses Discord account identity, profile and guild membership/permissions to authenticate and authorize dashboard actions. Sessions use encrypted cookies and expiring server-side session records.",
+          "For approved test accounts only, the age assurance page connects directly to k-ID for age and permission testing. Chromatic exchanges a one-time claim on its server and stores the account-associated test session ID, permission and adult-proof booleans, and last checked timestamp. We do not store the supplied date of birth, identity documents, facial images or guardian email. k-ID processes its own test inputs under its policies. Test records are removed from Chromatic upon account deletion; deletion does not erase external provider records. Live age assurance is not yet enabled."
         ]
       },
       {

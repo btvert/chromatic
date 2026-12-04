@@ -8,6 +8,8 @@ Release-preview draft — operator identity, jurisdiction, final eligibility rul
 
 Chromatic is a Discord AI assistant using credentials supplied by users or server administrators. When you sign in, it uses Discord account identity, profile and guild membership/permissions to authenticate and authorize dashboard actions. Sessions use encrypted cookies and expiring server-side session records.
 
+For approved test accounts only, the age assurance page connects directly to k-ID for age and permission testing. Chromatic exchanges a one-time claim on its server and stores the account-associated test session ID, permission and adult-proof booleans, and last checked timestamp. We do not store the supplied date of birth, identity documents, facial images or guardian email. k-ID processes its own test inputs under its policies. Test records are removed from Chromatic upon account deletion; deletion does not erase external provider records. Live age assurance is not yet enabled.
+
 ## 2. API credentials
 
 Provider credentials are encrypted at rest and used to submit authorized requests to the selected provider; they are not returned to the browser after storage. Remove stored keys in the dashboard and revoke compromised keys directly with the provider. Deleting a stored key cannot recall an already dispatched request.

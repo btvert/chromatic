@@ -13,7 +13,7 @@ begin
 end $$;
 revoke all on function public.m67_visibility(text,text) from public,anon,authenticated;
 grant execute on function public.m67_visibility(text,text) to service_role;
-create or replace function public.m66_reserve(p_request text,p_guild text,p_user text,p_channel text,p_roles text[],p_prompt_bytes integer,p_funding text,p_choice text,p_parent text,p_private boolean)
+create function public.m67_reserve(p_request text,p_guild text,p_user text,p_channel text,p_roles text[],p_prompt_bytes integer,p_funding text,p_choice text,p_parent text,p_private boolean)
 returns jsonb language plpgsql security invoker set search_path = '' as $$
 declare
  s public.guild_settings%rowtype;
@@ -47,6 +47,7 @@ begin
  select * into s from public.guild_settings where guild_id=p_guild;
  if not found or s.model is null then return jsonb_build_object('ok',false,'reason','not_configured'); end if;
  if not s.enabled then return jsonb_build_object('ok',false,'reason','guild_disabled'); end if;
+ if p_private is null or (s.response_visibility='private-only' and not p_private) or (p_request like 'm:%' and s.response_visibility<>'public') then return jsonb_build_object('ok',false,'reason','visibility'); end if;
  if p_private is null or not public.m65_channel_allowed(s.allowed_channels,s.thread_mode,p_channel,p_parent) then return jsonb_build_object('ok',false,'reason','channel'); end if;
  if exists(select 1 from public.role_policies where guild_id=p_guild and role_id=any(p_roles) and not allowed)
  or not exists(select 1 from public.role_policies where guild_id=p_guild and role_id=any(p_roles) and allowed) then
@@ -97,5 +98,15 @@ begin
 end $$;
 
 
+-- The old moderated runtime cannot honor private-only delivery; fail closed until replaced.
+create or replace function public.m66_reserve(p_request text,p_guild text,p_user text,p_channel text,p_roles text[],p_prompt_bytes integer,p_funding text,p_choice text,p_parent text,p_private boolean)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+begin
+ perform pg_catalog.pg_advisory_xact_lock(410042,4);
+ if exists(select 1 from public.guild_settings where guild_id=p_guild and response_visibility<>'public') then return jsonb_build_object('ok',false,'reason','visibility'); end if;
+ return public.m67_reserve(p_request,p_guild,p_user,p_channel,p_roles,p_prompt_bytes,p_funding,p_choice,p_parent,p_private);
+end $$;
+revoke all on function public.m67_reserve(text,text,text,text,text[],integer,text,text,text,boolean) from public,anon,authenticated;
+grant execute on function public.m67_reserve(text,text,text,text,text[],integer,text,text,text,boolean) to service_role;
 notify pgrst,'reload schema';
 commit;
