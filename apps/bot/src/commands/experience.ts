@@ -24,8 +24,8 @@ const helpSections:Record<string,[string,string]> = {
  ai:['AI and models','/ask prompt [funding] [model] [private] — ask an approved model. /models — list compatible models. Mention the bot or use the configured prefix if enabled. Private replies do not use or save conversation memory.'],
  memory:['Memory','/memory mode:on|off|status|clear — personal preference or server history. /reset clears your saved context in this conversation only. Up to five exchanges per scope, 24 hours; clearing does not delete Discord messages.'],
  personal:['Personal account','/profile, /keys, /preferences funding, /usage scope:personal. Manage credentials and account deletion on the website. No API keys in Discord.'],
- admin:['Server administration','/setup, /diagnose, /config view|enable|disable|channel|role|model|funding|prefix|memory|instructions|limits|threads|clear-memory, /usage scope:server. Manage Server is required.'],
- trouble:['Troubleshooting','/status checks service and configuration. If access is denied, check approved channels and roles, selected funding, provider keys and model. /support for help; /report for abuse or safety concerns. Never share keys or private prompts.'],
+ admin:['Server administration','/setup, /diagnose, /config view|enable|disable|channel|role|model|funding|prefix|memory|instructions|limits|threads|visibility|clear-memory, /usage scope:server. Manage Server is required.'],
+ trouble:['Troubleshooting','/status checks service and configuration. If access is denied, check approved channels and roles, selected funding, provider keys and model. /verify for age assurance testing. /support for help; /report for abuse or safety concerns. Never share keys or private prompts.'],
  about:['About','Open-source AGPL-3.0-only AI access for Discord. /about, /invite, /dashboard, /privacy, /ping. BYOK; no automatic payer fallback.']
 };
 function help(c:Context,user:string,admin:boolean,section='start'){
@@ -61,11 +61,12 @@ export async function handleHelpSelect(i:StringSelectMenuInteraction,c:Context){
 }
 export async function handleExtra(i:ChatInputCommandInteraction,c:Context){
  const name=i.commandName,guild=i.guildId!,user=i.user.id;
- if(!['help','setup','ping','status','about','invite','support','report','consent','dashboard','privacy','models','profile','keys','preferences','usage','diagnose','config'].includes(name))return false;
+ if(!['help','setup','ping','status','about','invite','support','report','consent','verify','dashboard','privacy','models','profile','keys','preferences','usage','diagnose','config'].includes(name))return false;
  await i.deferReply({flags:64});
  const reply=async(s:string)=>{await i.editReply({content:text(s),allowedMentions:noMentions});};
  const admin=adminCommands.has(name)||name==='usage'&&i.options.getString('scope')==='server';
  if(admin&&!await liveAdmin(i)){await reply('Manage Server permission is required.');return true;}
+ if(name==='verify'){await i.editReply({content:'Age assurance is in test mode. Test results do not unlock adult privileges.',components:[new ActionRowBuilder<ButtonBuilder>().addComponents(link('Age assurance',site+'/verify'))],allowedMentions:noMentions});return true;}
  if(name==='report'){await reply('Report Chromatic abuse or inappropriate output privately to support@chromatic.bot. Include the Discord message link, approximate time and brief description when safe. Do not forward illegal material, API keys or sensitive transcripts. Use Discord reporting for violations of its rules. Appeals about blocked requests or suspensions may use the same email.');return true;}
  if(name==='consent'){
   const accept=i.options.getBoolean('accept');
@@ -111,6 +112,7 @@ export async function handleExtra(i:ChatInputCommandInteraction,c:Context){
   await reply(lines.join('\n')+'\nPreferred payer: '+(pref[0]?.preferred_funding??'Server default')+'. Key presence does not guarantee provider availability.');return true;
  }
  const sub=i.options.getSubcommand();
+ if(sub==='visibility'){const v=i.options.getString('mode',true);if(!['public','private','private-only'].includes(v)||!await liveAdmin(i)){await reply('Invalid setting or permission denied.');return true;}await c.db.rpc('m67_visibility',{p_guild:guild,p_mode:v});await reply('Response visibility saved: '+v+'.');return true;}
  if(sub==='view'){await reply(format(s));return true;}
  const patch:Record<string,unknown>={};
  let action='patch',target:string|null=null,value:string|null=null,rpm:number|null=null;

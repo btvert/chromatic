@@ -1,0 +1,23 @@
+name: Inspect k-ID SDK
+on: push
+permissions:
+  contents: read
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/release/m67-kid-verification'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: cp package-lock.json /tmp/old-lock.json
+      - run: npm install --save-exact --ignore-scripts -w @chromatic/dashboard @k-id/core-react
+      - name: Inspect SDK and lock delta
+        run: |
+          node -e 'const a=require("/tmp/old-lock.json"),b=require("./package-lock.json");console.log("LOCK_DELTA "+JSON.stringify(Object.fromEntries(Object.entries(b.packages).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(a.packages[k])))));console.log("LOCK_REMOVED "+JSON.stringify(Object.keys(a.packages).filter(k=>!b.packages[k])))'
+          cat node_modules/@k-id/core-react/package.json
+          head -160 node_modules/@k-id/core-react/README.md
+          find node_modules/@k-id/core-react -name "*.d.ts" | head -30

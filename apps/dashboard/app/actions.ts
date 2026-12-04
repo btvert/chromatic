@@ -46,6 +46,8 @@ export async function server(f:FormData){
   if(!ok)throw new Error('Settings save not confirmed');
   const saved=await db<Record<string,unknown>[]>('guild_settings',{guild_id:'eq.'+id,select:Object.keys(submitted).join(',')});
   if(saved.length!==1||Object.entries(submitted).some(([name,value])=>JSON.stringify(saved[0][name])!==JSON.stringify(value)))throw new Error('Settings save not confirmed');
+ }else if(action==='visibility'){
+  await authorize(id);const v=f.get('visibility');if(v!=='public'&&v!=='private'&&v!=='private-only')throw new SettingsValidationError('Invalid visibility.');if(!await rpc<boolean>('m67_visibility',{p_guild:id,p_mode:v}))throw new Error('Visibility save failed');
  }else if(action==='clear_memory'){
   await authorize(id);if(!await rpc<boolean>('m5_clear_guild',{p_guild:id}))throw new Error('Memory clear failed');
  }else if(action==='role'){
