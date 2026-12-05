@@ -48,7 +48,7 @@ export function PersonalPreference({value}:{value?:string|null}){
  const {state,pending,submit}=useSettingsSubmit(savePersonalPreference);
  return <form method="post" className="stack-form" onSubmit={submit}><input type="hidden" name="action" value="settings"/><div className="field"><FieldTitle id="preferred-funding" label="Preferred funding" text="Your preferred payer across participating servers, used when a request has no explicit funding choice. Server restrictions still apply."/><select id="preferred-funding" key={value??'personal'} name="funding" defaultValue={value??'personal'}><option value="personal">Personal</option><option value="guild">Server</option></select></div><button type="submit" disabled={pending}>{pending?'Saving…':'Save preference'}</button>{state.message&&<p role={state.ok?'status':'alert'}>{state.message}</p>}</form>;
 }
-export function SettingsForm({guild}:{guild:string}){
+export function SettingsForm({guild,savedVersion}:{guild:string;savedVersion:string}){
  const formRef=useRef<HTMLFormElement>(null);
  const baseline=useRef<string|null>(null);
  const dirtyRef=useRef(false);
@@ -59,14 +59,15 @@ export function SettingsForm({guild}:{guild:string}){
  useEffect(()=>{
   read();
   let frame=0;
-  const changed=(event:Event)=>{const target=event.target as HTMLInputElement|null;if(target?.form!==formRef.current)return;cancelAnimationFrame(frame);frame=requestAnimationFrame(read);};
+  const changed=(event:Event)=>{const target=event.target as HTMLInputElement|null;if(target?.form!==formRef.current)return;read();cancelAnimationFrame(frame);frame=requestAnimationFrame(read);};
   const unload=(event:BeforeUnloadEvent)=>{if(dirtyRef.current){event.preventDefault();event.returnValue='';}};
   const invalid=(event:Event)=>{const target=event.target as HTMLInputElement|null;if(target?.form!==formRef.current)return;const view=target.closest<HTMLElement>('[data-section]');if(view?.hidden){window.location.hash=view.dataset.section??'overview';requestAnimationFrame(()=>requestAnimationFrame(()=>target.focus()));}};
   document.addEventListener('input',changed);document.addEventListener('change',changed);document.addEventListener('invalid',invalid,true);window.addEventListener('beforeunload',unload);
   return ()=>{cancelAnimationFrame(frame);document.removeEventListener('input',changed);document.removeEventListener('change',changed);document.removeEventListener('invalid',invalid,true);window.removeEventListener('beforeunload',unload);};
  },[]);
+ useEffect(()=>{if(!dirtyRef.current){baseline.current=null;read();}},[savedVersion]);
  function discard(){if(!window.confirm('Discard all unsaved server settings?'))return;dirtyRef.current=false;window.location.reload();}
  return <><form ref={formRef} id="server-settings" method="post" onSubmit={submit}><input type="hidden" name="guild" value={guild}/><input type="hidden" name="action" value="settings"/></form>
- {state.message&&<p className="save-notice" role={state.ok?'status':'alert'}>{state.message}</p>}
+ {state.message&&(!state.ok||!dirty)&&<p className="save-notice" role={state.ok?'status':'alert'}>{state.message}</p>}
  {(dirty||pending)&&<div className="save-bar"><span>You have unsaved server settings. Changes across sections save together.</span><div className="save-actions"><button type="button" className="secondary" disabled={pending} onClick={discard}>Discard</button><button form="server-settings" type="submit" disabled={pending}>{pending?'Saving…':'Save changes'}</button></div></div>}</>;
 }

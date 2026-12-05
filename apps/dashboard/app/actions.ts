@@ -74,7 +74,7 @@ export async function saveMemory(_previous:{ok:boolean;message:string},f:FormDat
   const u=await me();
   if(mode==='on'&&!(await memberships()).some(g=>g.id===guild))return {ok:false,message:'You must be a member of this server to opt in.'};
   const ok=await rpc<boolean>('m5_memory',{p_user:u.id,p_guild:guild||null,p_channel:null,p_action:mode});
-  if(!ok)return {ok:false,message:'Memory is disabled or unavailable on this server. Ask an administrator to enable “Allow members to opt in to memory” in Manage servers and save server settings, then try again.'};
+  if(!ok)return {ok:false,message:'Memory is disabled or unavailable on this server. Ask an administrator to enable “Allow members to opt in to memory” under Manage servers → Responses & memory and save server settings, then try again.'};
   revalidatePath(dashboardPath);
   return {ok:true,message:mode==='on'?'Memory enabled for this server.':mode==='off'?'Memory disabled and your server history deleted.':guild?'Your memory for this server was cleared.':'Your memory across all servers was cleared.'};
  }catch{

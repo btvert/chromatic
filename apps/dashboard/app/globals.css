@@ -302,3 +302,12 @@ button.setting-info-button:hover:not(:disabled),button.setting-info-button:focus
 @media(min-width:1151px){.dashboard-shell{grid-template-columns:240px minmax(0,1fr)}}
 @media(max-width:760px){.sidebar-body{overflow:visible}.workspace-view .dashboard-card{padding:17px}.workspace-view .form-grid,.workspace-view .channel-list,.overview-links{grid-template-columns:1fr}.workspace-view .role-policy-form{grid-template-columns:1fr 1fr}.workspace-view .role-policy-actions{grid-column:1/-1}.workspace-view .usage-details{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-view .metric-grid>div{padding:9px}.workspace-view .metric-grid strong{font-size:19px}.save-actions{width:100%}.save-actions button{flex:1}.save-bar{position:sticky;bottom:8px}.configuration-summary>div{gap:12px}}
 @media(max-width:400px){.workspace-view .role-policy-form{grid-template-columns:1fr}.workspace-view .metric-grid{grid-template-columns:1fr}.configuration-summary>div{display:grid;gap:4px}.configuration-summary dd{text-align:left}}
+
+/* Wide, readable settings rows with responsive single-column fallback. */
+.workspace-view .form-grid{grid-template-columns:1fr;gap:0}
+.workspace-view .form-grid>.field,.workspace-view .form-grid>.setting-toggle-row,.workspace-view .form-grid>.toggle-field{padding:14px 0;border-bottom:1px solid var(--border)}
+.workspace-view .form-grid>.field:not(:has(textarea)){grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:16px}
+.workspace-view .form-grid>.full:not(.field):not(.toggle-field):not(.setting-toggle-row){padding:14px 0}
+.workspace-view .form-grid>.field:last-child,.workspace-view .form-grid>.toggle-field:last-child{border-bottom:0}
+.workspace-main{scroll-margin-top:70px}
+@media(max-width:760px){.workspace-main{scroll-margin-top:0}.workspace-view .form-grid>.field:not(:has(textarea)){grid-template-columns:1fr;gap:6px}}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {workspaceSection,workspaceSections} from '../apps/dashboard/lib/workspace-sections';
+import {workspaceSection,workspaceSections} from '../apps/dashboard/lib/workspace-sections.ts';
 test('workspace views and legacy links resolve safely',()=>{
  for(const scope of ['personal','server'] as const){
   for(const section of workspaceSections[scope])assert.equal(workspaceSection(scope,'#'+section),section);
