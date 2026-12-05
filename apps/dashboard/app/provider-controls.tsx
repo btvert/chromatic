@@ -1,5 +1,5 @@
 'use client';
-import {useActionState,useRef,useState,useTransition,type FormEvent} from 'react';
+import {useActionState,useEffect,useRef,useState,useTransition,type FormEvent} from 'react';
 import {providerAction,deleteAccount,saveServerSettings,savePersonalPreference,clearGuildMemory,clearGuildInstructions} from './actions';
 import {models,providerNames,providers,validModel,type ProviderId} from '../../../packages/providers/catalog';
 import {Info,FieldTitle} from './settings-guidance';
@@ -25,7 +25,7 @@ export function ClearGuildInstructions({guild,hasInstructions}:{guild:string;has
 }
 // React 19 function-action forms reset uncontrolled fields, including controls
 // associated through a form attribute. Settings are persistent, not disposable.
-function useSettingsSubmit(save:(previous:typeof initial,data:FormData)=>Promise<typeof initial>,validate?:(data:FormData)=>string|null){
+function useSettingsSubmit(save:(previous:typeof initial,data:FormData)=>Promise<typeof initial>,validate?:(data:FormData)=>string|null,onSaved?:(data:FormData)=>void){
  const [state,setState]=useState(initial);
  const [pending,startTransition]=useTransition();
  const busy=useRef(false);
@@ -37,7 +37,7 @@ function useSettingsSubmit(save:(previous:typeof initial,data:FormData)=>Promise
   busy.current=true;
   setState(initial);
   startTransition(async()=>{
-   try{setState(await save(initial,data));}
+   try{const result=await save(initial,data);if(result.ok)onSaved?.(data);setState(result);}
    catch{setState({ok:false,message:'Unable to confirm the save. Retry or refresh to check saved values.'});}
    finally{busy.current=false;}
   });
@@ -49,6 +49,24 @@ export function PersonalPreference({value}:{value?:string|null}){
  return <form method="post" className="stack-form" onSubmit={submit}><input type="hidden" name="action" value="settings"/><div className="field"><FieldTitle id="preferred-funding" label="Preferred funding" text="Your preferred payer across participating servers, used when a request has no explicit funding choice. Server restrictions still apply."/><select id="preferred-funding" key={value??'personal'} name="funding" defaultValue={value??'personal'}><option value="personal">Personal</option><option value="guild">Server</option></select></div><button type="submit" disabled={pending}>{pending?'Saving…':'Save preference'}</button>{state.message&&<p role={state.ok?'status':'alert'}>{state.message}</p>}</form>;
 }
 export function SettingsForm({guild}:{guild:string}){
- const {state,pending,submit}=useSettingsSubmit(saveServerSettings,data=>settingsConflict(data.get('enabled')==='on',data.getAll('channel').map(String),data.get('allowed_funding'),data.get('funding')));
- return <><form id="server-settings" method="post" onSubmit={submit}><input type="hidden" name="guild" value={guild}/><input type="hidden" name="action" value="settings"/></form><div className="save-bar"><span>{state.message?<span role={state.ok?'status':'alert'}>{state.message}</span>:'General, context and rate-limit settings save together. Keys and role policies are independent.'}</span><button form="server-settings" type="submit" disabled={pending}>{pending?'Saving…':'Save server settings'}</button></div></>;
+ const formRef=useRef<HTMLFormElement>(null);
+ const baseline=useRef<string|null>(null);
+ const dirtyRef=useRef(false);
+ const [dirty,setDirty]=useState(false);
+ const signature=(data:FormData)=>JSON.stringify(Array.from(data.entries()));
+ const read=()=>{if(!formRef.current)return;const current=signature(new FormData(formRef.current));if(baseline.current===null)baseline.current=current;const changed=baseline.current!==current;dirtyRef.current=changed;setDirty(changed);};
+ const {state,pending,submit}=useSettingsSubmit(saveServerSettings,data=>settingsConflict(data.get('enabled')==='on',data.getAll('channel').map(String),data.get('allowed_funding'),data.get('funding')),data=>{baseline.current=signature(data);read();});
+ useEffect(()=>{
+  read();
+  let frame=0;
+  const changed=(event:Event)=>{const target=event.target as HTMLInputElement|null;if(target?.form!==formRef.current)return;cancelAnimationFrame(frame);frame=requestAnimationFrame(read);};
+  const unload=(event:BeforeUnloadEvent)=>{if(dirtyRef.current){event.preventDefault();event.returnValue='';}};
+  const invalid=(event:Event)=>{const target=event.target as HTMLInputElement|null;if(target?.form!==formRef.current)return;const view=target.closest<HTMLElement>('[data-section]');if(view?.hidden){window.location.hash=view.dataset.section??'overview';requestAnimationFrame(()=>requestAnimationFrame(()=>target.focus()));}};
+  document.addEventListener('input',changed);document.addEventListener('change',changed);document.addEventListener('invalid',invalid,true);window.addEventListener('beforeunload',unload);
+  return ()=>{cancelAnimationFrame(frame);document.removeEventListener('input',changed);document.removeEventListener('change',changed);document.removeEventListener('invalid',invalid,true);window.removeEventListener('beforeunload',unload);};
+ },[]);
+ function discard(){if(!window.confirm('Discard all unsaved server settings?'))return;dirtyRef.current=false;window.location.reload();}
+ return <><form ref={formRef} id="server-settings" method="post" onSubmit={submit}><input type="hidden" name="guild" value={guild}/><input type="hidden" name="action" value="settings"/></form>
+ {state.message&&<p className="save-notice" role={state.ok?'status':'alert'}>{state.message}</p>}
+ {(dirty||pending)&&<div className="save-bar"><span>You have unsaved server settings. Changes across sections save together.</span><div className="save-actions"><button type="button" className="secondary" disabled={pending} onClick={discard}>Discard</button><button form="server-settings" type="submit" disabled={pending}>{pending?'Saving…':'Save changes'}</button></div></div>}</>;
 }

@@ -3,7 +3,7 @@
 export default function FeatureGraphic(){
  return <svg className="marketing-graphic" width="100%" role="img" aria-labelledby="graphic-title graphic-description" xmlns="http://www.w3.org/2000/svg">
   <title id="graphic-title">Three ways to make AI your own with chromatic</title>
-  <desc id="graphic-description">Bring your own OpenAI, Claude or Gemini key; opt into encrypted short-term conversation memory; and monitor token usage and limits. Illustrative interface, not live data.</desc>
+  <desc id="graphic-description">Bring your own OpenAI or Claude key; opt into encrypted short-term conversation memory; and monitor token usage and limits. Illustrative interface, not live data.</desc>
   <svg className="marketing-panel marketing-panel-one" x="0" y="0" width="33.333%" height="100%" viewBox="0 0 330 300">
    <rect x="9" y="9" width="312" height="282" rx="12" fill="var(--panel)" stroke="var(--border)"/>
    <g transform="translate(29 29)" fill="none" stroke="var(--accent)" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="9" r="7"/><path d="m16 14 13 13m-7-7 4-4m-1 7 4-4"/></g>
@@ -13,9 +13,8 @@ export default function FeatureGraphic(){
    <text x="43" y="150" className="graphic-small">API credential</text>
    <g fill="var(--muted)">{[0,1,2,3,4,5,6,7].map(n=><circle key={n} cx={205+n*10} cy="146" r="2.1"/>)}</g>
    <g className="graphic-small">
-    <rect x="29" y="176" width="84" height="34" rx="6" fill="var(--surface)" stroke="var(--border)"/><text x="71" y="197" textAnchor="middle">OpenAI</text>
-    <rect x="123" y="176" width="84" height="34" rx="6" fill="var(--surface)" stroke="var(--border)"/><text x="165" y="197" textAnchor="middle">Claude</text>
-    <rect x="217" y="176" width="84" height="34" rx="6" fill="var(--surface)" stroke="var(--border)"/><text x="259" y="197" textAnchor="middle">Gemini</text>
+    <rect x="29" y="176" width="130" height="34" rx="6" fill="var(--surface)" stroke="var(--border)"/><text x="94" y="197" textAnchor="middle">OpenAI</text>
+    <rect x="171" y="176" width="130" height="34" rx="6" fill="var(--surface)" stroke="var(--border)"/><text x="236" y="197" textAnchor="middle">Claude</text>
    </g>
    <path d="M29 228h272" stroke="var(--border)"/>
    <circle cx="35" cy="253" r="4" fill="var(--accent)"/><text x="47" y="257" className="graphic-copy">Encrypted credential storage</text>

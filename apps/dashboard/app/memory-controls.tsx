@@ -14,7 +14,7 @@ export default function MemoryControls({memberships,preferences,selectedGuild}:{
  const optedIn=preferences.some(p=>p.guild_id===guild&&p.enabled);
  return <>
   {guild&&<p className="small-note">{optedIn?'Opted in for this server.':'Not opted in for this server.'}</p>}
-  <p>These controls manage your saved conversation history only, not persistent server instructions or other members’ history.</p><p>Before opting in, a server administrator must enable memory under Manage servers → Context and funding and save server settings.</p>
+  <p>These controls manage your saved conversation history only, not persistent server instructions or other members’ history.</p><p>Before opting in, a server administrator must enable memory under Manage servers → Responses & memory and save server settings.</p>
   <form action={action} onSubmit={e=>{const b=(e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement|null;if((b?.value==='clear'||b?.value==='off')&&!window.confirm('Delete only your saved conversation history in this server? Other members’ memory and server instructions will not change.'))e.preventDefault();}}>
    <div className="field full"><span>Server</span><GuildPicker choices={memberships} value={guild} onChange={setGuild} label="Select a server" disabled={pending}/><input type="hidden" name="guild" value={guild}/></div>
    <button name="mode" value="on" disabled={pending||!guild||optedIn}>Opt in</button>
